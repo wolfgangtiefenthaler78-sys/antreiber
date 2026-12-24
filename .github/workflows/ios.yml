@@ -35,11 +35,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Nachgestelltes iPhone hochfahren
-        if: env.SIGNED != 'true'
-        run: |
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
-          echo "SIM=$ID" >> "$GITHUB_ENV"; xcrun simctl boot "$ID"   # fährt im Hintergrund hoch, während gebaut wird
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
@@ -65,7 +60,8 @@ jobs:
         run: |
           (cd ios/App && xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build-sim build | tail -5)
-          xcrun simctl bootstatus "$SIM" -b | tail -1
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$SIM"; xcrun simctl bootstatus "$SIM" -b | tail -1
           xcrun simctl install "$SIM" ios/App/build-sim/Build/Products/Debug-iphonesimulator/App.app
           mkdir -p bilder
           for A in light dark; do

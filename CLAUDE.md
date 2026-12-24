@@ -27,7 +27,7 @@ Stand Dezember 2026: Test mit ausgewählten Personen, noch nicht in den Stores.
 | Feste Dateien (Schriften, Logo, Capacitor-Kern) | `static/` |
 | Bau: Lader `www/index.html` + Update-Dateien `dist/` + Web-Fassung `web/` (mit Service Worker) | `scripts/build.mjs` (`npm run build`, `npm run android`; `AB_STORE=1` = Play-Store-Fassung ohne eigene Neuerungs-Suche) |
 | Automatische Prüfung (Ansichten, Testlauf, alte Daten, Löschen, Neuerungen, offline) | `scripts/pruefen.mjs` (`npm run build && npm run pruefen`) |
-| Start auf nachgestelltem Android-Handy (nur bei GitHub, mit Bildern) | `scripts/handy-test.mjs` |
+| Prüfung auf nachgestellten Handys (nur bei GitHub, Bilder unter „Artifacts“) | `scripts/handy-test.mjs` (Android), `scripts/bildpunkte.mjs` (misst Farben in Bildern, auch vom iPhone) |
 | Symbole, Startbild, Vorschau- und Store-Bilder aus `assets/icon.svg`, `assets/icon-round.svg` | `scripts/icons.mjs` (nur bei Symbol-Änderung; `ic_launcher_foreground.xml` von Hand gleich halten) |
 | Bildschirmfotos für die Stores | `scripts/bilder.mjs` |
 | iPhone-Projekt | `ios/` (`npx cap sync ios`; Bau in `.github/workflows/ios.yml`, von Hand starten) |

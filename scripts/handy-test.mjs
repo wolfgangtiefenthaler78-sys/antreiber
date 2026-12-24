@@ -2,7 +2,7 @@
 // Start in der echten Hülle, Leisten oben und unten (lesbar, nichts verdeckt), Zurück-Taste, Fortsetzen nach dem Schließen,
 // Teilen, Links nach außen, Wechsel hell/dunkel, Download für Neuerungen.
 // Aufruf (nur bei GitHub, siehe .github/workflows/pruefen.yml): node scripts/handy-test.mjs <Android-Stufe>
-// Bilder landen in bilder/. Auf älteren Handys (Stufe unter 33) nur Start, Leisten und Bilder.
+// Bilder landen in bilder/. Auf älteren Handys (Stufe unter 33) wird nur mit dem „Finger“ getippt: Test, Zurück-Taste, Karte.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,11 +20,20 @@ const protokoll = (...f) => adb('logcat', '-d', '-s', ...f).toString().split('\n
 const fehler = () => protokoll('Capacitor/Console:*', 'AndroidRuntime:E').filter(l => /Uncaught|FATAL EXCEPTION|SyntaxError/.test(l));
 const bild = name => { const b = adb('exec-out', 'screencap', '-p'); mkdirSync('bilder', { recursive: true }); writeFileSync(`bilder/android-${api}-${name}.png`, b); return farben(b); };
 
+// Was gerade am Bildschirm steht (so liest es auch eine Vorlese-Hilfe), und darauf tippen wie mit dem Finger
+const knoten = () => {
+  try { sh('uiautomator', 'dump', '/sdcard/ab.xml'); } catch { return []; }   // Handy noch beschäftigt
+  return [...sh('cat', '/sdcard/ab.xml').matchAll(/<node [^>]*>/g)].map(([n]) => { const a = k => (n.match(new RegExp(` ${k}="([^"]*)"`)) || [])[1] || ''; return { art: a('class'), text: `${a('text')} ${a('content-desc')}`.trim(), b: (a('bounds').match(/\d+/g) || [0, 0, 0, 0]).map(Number) }; });
+};
+const finde = async muster => { let alle = []; for (let i = 0; i < 8; i++) { if (i) await wait(1000); alle = knoten(); const n = alle.find(n => muster.test(n.text) && n.b[2] > n.b[0] && n.b[3] > n.b[1]); if (n) return n; } throw new Error(`${muster} steht nicht am Bildschirm, sondern: ${alle.map(n => n.text).filter(Boolean).join(' | ').slice(0, 600)}`); };
+const tippe = async muster => { const { b } = await finde(muster); sh('input', 'tap', (b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1); await wait(900); };
+const taste = async () => { sh('input', 'keyevent', '4'); await wait(1200); };   // Zurück-Taste
+
 // Leisten des Handys: Uhrzeit lesbar, App beginnt darunter, Farbe passt zur App und geht ohne Kante in sie über
 const leisten = async (name, dunkel) => {
-  let m; for (let i = 0; i < 6 && !m; i++) { if (i) await wait(1500); try { sh('uiautomator', 'dump', '/sdcard/ab.xml'); m = sh('cat', '/sdcard/ab.xml').match(/class="android\.webkit\.WebView"[^>]*?bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"/); } catch { /* Handy noch beschäftigt */ } }
-  assert.ok(m, 'Fenster der App nicht gefunden');
-  const b = bild(name), oben = +m[1], unten = +m[2], links = Math.round(b.w * .02), rechts = Math.round(b.w * .98);
+  let web; for (let i = 0; i < 6 && !web; i++) { if (i) await wait(1500); web = knoten().find(n => n.art === 'android.webkit.WebView'); }
+  assert.ok(web, 'Fenster der App nicht gefunden');
+  const b = bild(name), [, oben, , unten] = web.b, links = Math.round(b.w * .02), rechts = Math.round(b.w * .98);
   const leiste = b.haeufigste(0, 0, Math.round(b.w / 3), oben), kontrast = b.kontrast(leiste, 0, 0, Math.round(b.w / 3), oben);
   const [o1, o2] = [b.at(links, oben - 3), b.at(links, oben + 2)], [u1, u2] = [b.at(rechts, unten - 3), b.at(rechts, Math.min(b.h - 1, unten + 3))];
   console.log(`· ${name}: Bild ${b.w}×${b.h}, App von ${oben} bis ${unten}, Leiste oben ${b.hex(leiste)} (Uhrzeit ${kontrast.toFixed(1)}:1), Übergang oben ${b.hex(o1)}|${b.hex(o2)}, unten ${b.hex(u1)}|${b.hex(u2)}`);
@@ -42,9 +51,15 @@ start(); await wait(12000);
 assert.deepEqual(fehler(), [], 'Fehler beim Start');
 await leisten('start', false); console.log('✓ startet ohne Fehler, Leisten passen');
 
-if (api < 33) {   // älteres Handy: sonst nur schauen, ob alles steht
-  sh('input', 'swipe', '500', '1200', '500', '300'); await wait(1500); bild('gescrollt');
-  assert.deepEqual(fehler(), [], 'Fehler'); process.exit(0);
+if (api < 33) {   // älteres Handy: Test beginnen, zurück, unterbrechen, weitermachen, Karte ziehen
+  await tippe(/^Test starten/); await finde(/^1 \/ 50/);
+  for (const n of [2, 3, 4]) { await tippe(/Trifft eher zu/); await finde(new RegExp(`^${n} / 50`)); } bild('fragen'); console.log('✓ Antworten zählen weiter');
+  await taste(); await finde(/^3 \/ 50/); console.log('✓ Zurück-Taste geht zur vorigen Aussage');
+  await tippe(/Zur Startseite/); await finde(/^Weitermachen/); bild('weitermachen');
+  stop(); start(); await finde(/^Weitermachen/); console.log('✓ Fortschritt bleibt nach dem Schließen');
+  for (let i = 0; i < 8 && !knoten().some(n => /^Erlaubnis-Karte ziehen/.test(n.text) && n.b[3] - n.b[1] > 60); i++) { sh('input', 'swipe', '500', '1300', '500', '700', '400'); await wait(700); }
+  await tippe(/^Erlaubnis-Karte ziehen/); await finde(/^Neue Karte ziehen/); bild('karte'); console.log('✓ Erlaubnis-Karte öffnet sich');
+  assert.deepEqual(fehler(), [], 'Fehler im Protokoll'); console.log('Alles in Ordnung'); process.exit(0);
 }
 
 const { _android } = createRequire(import.meta.url)('playwright');
@@ -60,7 +75,6 @@ const seite = async () => {   // Fenster der laufenden App; nach einem Neustart 
 };
 let page = await seite();
 const text = async sel => (await page.locator(sel).innerText()).replace(/\u00a0/g, ' ');
-const taste = async () => { sh('input', 'keyevent', '4'); await wait(1200); };   // Zurück-Taste
 
 const ver = await text('#ver'); console.log('·', ver); assert.match(ver, /^Android-App \d/);
 for (const v of [4, 2, 5]) { if (v === 4) await page.locator('#go').click(); await page.locator(`#scale .opt[data-v="${v}"]`).click(); await wait(500); }
@@ -88,7 +102,7 @@ await taste(); assert.ok(await page.evaluate(() => here.v === 'result')); consol
 
 // Links nach außen öffnen im Browser, nicht in der App
 await page.evaluate(() => go({ v: 'start' })); assert.deepEqual(fehler(), [], 'Fehler im Protokoll'); adb('logcat', '-c');
-await page.locator('.brand a').click(); await wait(3000);
+await tippe(/Website von MAYOKA/); await wait(3000);
 const links = protokoll('ActivityTaskManager:I').filter(l => /START u0/.test(l)).map(l => l.replace(/^.*START u0/, 'START'));
 assert.ok(links.some(l => /VIEW .*dat=https:\/\/(www\.)?mayoka\.at/.test(l)), 'Logo öffnet nichts: ' + links.join(' | ')); console.log('✓ Logo öffnet mayoka.at im Browser');
 start(); await wait(1500); assert.ok(await page.evaluate(() => here.v === 'start' && document.visibilityState === 'visible'), 'App ist nach dem Browser nicht mehr da');
