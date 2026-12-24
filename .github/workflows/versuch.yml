@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ nr: 1, api: 35 }, { nr: 2, api: 35 }, { nr: 3, api: 35 }, { nr: 4, api: 33 }]
+        include: [{ nr: 1, api: 35, art: neu 9 }, { nr: 2, api: 35, art: neu 9 }, { nr: 3, api: 35, art: neu 9 }, { nr: 4, api: 35, art: neu 9 }, { nr: 5, api: 35, art: neu 9 }, { nr: 6, api: 35, art: neu 9 }, { nr: 7, api: 35, art: schnell 14 }, { nr: 8, api: 33, art: schnell 20 }]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -48,4 +48,4 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: node versuch/start.mjs 14
+          script: node versuch/start.mjs ${{ matrix.art }}
