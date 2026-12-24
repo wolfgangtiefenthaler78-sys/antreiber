@@ -35,6 +35,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Nachgestelltes iPhone hochfahren
+        if: env.SIGNED != 'true'
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "SIM=$ID" >> "$GITHUB_ENV"; xcrun simctl boot "$ID"   # fährt im Hintergrund hoch, während gebaut wird
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
@@ -56,22 +61,23 @@ jobs:
 
       - name: App auf einem nachgestellten iPhone starten
         if: env.SIGNED != 'true'
-        working-directory: ios/App
+        timeout-minutes: 25
         run: |
-          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build-sim build | tail -5
-          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
-          xcrun simctl install "$ID" build-sim/Build/Products/Debug-iphonesimulator/App.app
-          mkdir -p "$GITHUB_WORKSPACE/bilder"
+          (cd ios/App && xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build-sim build | tail -5)
+          xcrun simctl bootstatus "$SIM" -b | tail -1
+          xcrun simctl install "$SIM" ios/App/build-sim/Build/Products/Debug-iphonesimulator/App.app
+          mkdir -p bilder
           for A in light dark; do
-            xcrun simctl ui "$ID" appearance $A
-            xcrun simctl terminate "$ID" at.mayoka.antreiber 2>/dev/null || true
-            xcrun simctl launch "$ID" at.mayoka.antreiber; sleep 20
-            xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/bilder/iphone-$A.png"
+            xcrun simctl ui "$SIM" appearance $A
+            xcrun simctl terminate "$SIM" at.mayoka.antreiber 2>/dev/null || true
+            xcrun simctl launch --stdout="$PWD/bilder/iphone-$A.txt" --stderr="$PWD/bilder/iphone-$A-fehler.txt" "$SIM" at.mayoka.antreiber; sleep 20
+            xcrun simctl io "$SIM" screenshot "bilder/iphone-$A.png"
           done
+          if grep -hE "JavaScript Error|\[error\]|Uncaught" bilder/*.txt; then echo "::error::Die App meldet Fehler"; exit 1; fi
+          node scripts/bildpunkte.mjs iphone bilder/iphone-light.png bilder/iphone-dark.png
       - name: Bilder ablegen
-        if: env.SIGNED != 'true'
+        if: env.SIGNED != 'true' && !cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: iPhone-Bilder

@@ -115,6 +115,26 @@ for (const [w, h] of [[320, 568], [390, 844], [1280, 900]]) for (const dark of [
     await page.goto(WEB + 'datenschutz.html'); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), 'datenschutz.html ragt hinaus');
   });
 
+test('Ansichten mit großer Schrift (Einstellung am Handy)', async t => {
+  const page = await open(t, { w: 360, h: 780, daten: alles() });
+  const gross = async wo => {   // alle Schriften auf 160 %, wie es das Handy macht
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-gross]').forEach(e => { e.style.fontSize = ''; e.removeAttribute('data-gross'); });
+      [...document.querySelectorAll('body *')].filter(e => !e.closest('svg')).map(e => [e, parseFloat(getComputedStyle(e).fontSize)]).forEach(([e, f]) => { e.style.fontSize = f * 1.6 + 'px'; e.setAttribute('data-gross', ''); });
+    });
+    await passt(page, wo);
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main button')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim().slice(0, 30))), [], wo + ': Text ragt aus dem Knopf');
+  };
+  await gross('Start');
+  await page.click('.fact[data-fact=handy]'); await page.click('#chips .chip >> nth=4'); await gross('Start, aufgeklappt');
+  await page.click('#go'); await gross('Fragen');
+  await page.click('#quiz [data-home]'); await page.click('#openLast'); await gross('Ergebnis');
+  await page.click('#viewBars'); await page.check('#cmp'); await page.click('#histNums summary'); await page.click('#histTests summary'); await page.click('#delAll'); await gross('Balken, Verlauf und Rückfrage');
+  for (const x of ['now', 'card', 'plan']) { await page.click(`#result .btn[data-tool=${x}] >> nth=-1`); if (x === 'now') await page.click('.tog >> nth=0'); await gross('Werkzeug ' + x); await page.click('#tools [data-back]'); }
+  await page.click('#result [data-science]'); await gross('Hintergrund'); await page.click('#science [data-back]');
+  await page.click('#result [data-legal]'); await gross('Rechtliches');
+});
+
 test('Testlauf mit 50 Antworten', async t => {
   const page = await open(t);
   await page.click('#go');

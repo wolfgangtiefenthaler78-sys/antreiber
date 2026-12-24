@@ -1,39 +1,65 @@
 // Startet die gebaute Android-App (antreiber.apk) auf einem nachgestellten Handy und probiert, was nur dort geht:
-// Start in der echten Hülle, Zurück-Taste, Fortsetzen nach dem Schließen, dunkle Ansicht, Download für Neuerungen.
+// Start in der echten Hülle, Leisten oben und unten (lesbar, nichts verdeckt), Zurück-Taste, Fortsetzen nach dem Schließen,
+// Teilen, Links nach außen, Wechsel hell/dunkel, Download für Neuerungen.
 // Aufruf (nur bei GitHub, siehe .github/workflows/pruefen.yml): node scripts/handy-test.mjs <Android-Stufe>
-// Bilder landen in bilder/. Auf älteren Handys (Stufe unter 33) nur Start und Bilder.
+// Bilder landen in bilder/. Auf älteren Handys (Stufe unter 33) nur Start, Leisten und Bilder.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { farben } from './bildpunkte.mjs';
 
 const api = +process.argv[2] || 35, APP = 'at.mayoka.antreiber';
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64e6 });
 const sh = (...a) => adb('shell', ...a).toString();
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const bild = name => { mkdirSync('bilder', { recursive: true }); writeFileSync(`bilder/android-${api}-${name}.png`, adb('exec-out', 'screencap', '-p')); };
 const start = () => sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 const stop = () => sh('am', 'force-stop', APP);
-const fehler = () => adb('logcat', '-d', '-s', 'Capacitor/Console:*', 'AndroidRuntime:E').toString().split('\n').filter(l => /Uncaught|FATAL EXCEPTION|SyntaxError/.test(l));
+const protokoll = (...f) => adb('logcat', '-d', '-s', ...f).toString().split('\n');
+const fehler = () => protokoll('Capacitor/Console:*', 'AndroidRuntime:E').filter(l => /Uncaught|FATAL EXCEPTION|SyntaxError/.test(l));
+const bild = name => { const b = adb('exec-out', 'screencap', '-p'); mkdirSync('bilder', { recursive: true }); writeFileSync(`bilder/android-${api}-${name}.png`, b); return farben(b); };
+
+// Leisten des Handys: Uhrzeit lesbar, App beginnt darunter, Farbe passt zur App und geht ohne Kante in sie über
+const leisten = async (name, dunkel) => {
+  let m; for (let i = 0; i < 6 && !m; i++) { if (i) await wait(1500); try { sh('uiautomator', 'dump', '/sdcard/ab.xml'); m = sh('cat', '/sdcard/ab.xml').match(/class="android\.webkit\.WebView"[^>]*?bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"/); } catch { /* Handy noch beschäftigt */ } }
+  assert.ok(m, 'Fenster der App nicht gefunden');
+  const b = bild(name), oben = +m[1], unten = +m[2], links = Math.round(b.w * .02), rechts = Math.round(b.w * .98);
+  const leiste = b.haeufigste(0, 0, Math.round(b.w / 3), oben), kontrast = b.kontrast(leiste, 0, 0, Math.round(b.w / 3), oben);
+  const [o1, o2] = [b.at(links, oben - 3), b.at(links, oben + 2)], [u1, u2] = [b.at(rechts, unten - 3), b.at(rechts, Math.min(b.h - 1, unten + 3))];
+  console.log(`· ${name}: Bild ${b.w}×${b.h}, App von ${oben} bis ${unten}, Leiste oben ${b.hex(leiste)} (Uhrzeit ${kontrast.toFixed(1)}:1), Übergang oben ${b.hex(o1)}|${b.hex(o2)}, unten ${b.hex(u1)}|${b.hex(u2)}`);
+  assert.ok(oben > 30, name + ': App liegt unter der Uhrzeit');
+  assert.ok(kontrast >= 4.5, name + ': Uhrzeit kaum lesbar');
+  assert.ok(b.nah(leiste, dunkel ? [0x1a, 0x17, 0x14] : [0xfd, 0xf6, 0xf0]), name + ': Leiste oben passt nicht zur App');
+  assert.ok(b.nah(o1, o2), name + ': Kante zwischen Leiste und App oben');
+  assert.ok(b.nah(u1, u2, 16), name + ': Kante zwischen App und Leiste unten');
+};
 
 adb('install', '-r', 'antreiber.apk');
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), '· WebView', (sh('dumpsys', 'webviewupdate').match(/Current WebView package[^\n]*/) || ['?'])[0]);
 adb('logcat', '-c');
-start(); await wait(12000); bild('start');
+start(); await wait(12000);
 assert.deepEqual(fehler(), [], 'Fehler beim Start');
+await leisten('start', false); console.log('✓ startet ohne Fehler, Leisten passen');
 
-if (api < 33) {   // älteres Handy: Dunkel-Ansicht, sonst nur schauen, ob alles steht
+if (api < 33) {   // älteres Handy: sonst nur schauen, ob alles steht
   sh('input', 'swipe', '500', '1200', '500', '300'); await wait(1500); bild('gescrollt');
-  assert.deepEqual(fehler(), [], 'Fehler');
-  console.log('✓ startet ohne Fehler'); process.exit(0);
+  assert.deepEqual(fehler(), [], 'Fehler'); process.exit(0);
 }
 
 const { _android } = createRequire(import.meta.url)('playwright');
 const [device] = await _android.devices();
-const seite = async () => { const p = await (await device.webView({ pkg: APP })).page(); await p.waitForFunction(() => window.__AB_OK === true, null, { timeout: 30000 }); return p; };
+const seite = async () => {   // Fenster der laufenden App; nach einem Neustart hat sie eine neue Prozessnummer
+  for (let i = 0; i < 60; i++) {
+    let pid = 0; try { pid = +sh('pidof', APP).trim().split(' ')[0]; } catch { /* startet noch */ }
+    const w = device.webViews().find(w => w.pid() === pid);
+    if (w) { const p = await w.page(); await p.waitForFunction(() => window.__AB_OK === true, null, { timeout: 30000 }); return p; }
+    await wait(500);
+  }
+  throw new Error('Fenster der App nicht gefunden');
+};
 let page = await seite();
-const text = sel => page.locator(sel).innerText();
+const text = async sel => (await page.locator(sel).innerText()).replace(/\u00a0/g, ' ');
 const taste = async () => { sh('input', 'keyevent', '4'); await wait(1200); };   // Zurück-Taste
 
 const ver = await text('#ver'); console.log('·', ver); assert.match(ver, /^Android-App \d/);
@@ -49,13 +75,29 @@ const ist = await page.evaluate(async u => print12((await (await fetch(u, { cach
 assert.equal(ist, soll); console.log('✓ Download kommt unverändert an, Prüfsumme stimmt');
 await page.locator('#checkNow').click(); await page.waitForFunction(() => !/^Suche/.test(document.getElementById('checkMsg').textContent), null, { timeout: 60000 });
 console.log('· „Nach Neuerungen suchen“ sagt:', await text('#checkMsg'));
+await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ab-')).forEach(k => localStorage.removeItem(k)));   // hier weiter mit der eingebauten Fassung
 
 // Ergebnis und Werkzeuge einmal ansehen
 await page.evaluate(() => { hist.set([[41, 29, 45, 25, 36], [39, 31, 42, 27, 33]].map((s, i) => ({ t: Date.now() - (2 - i) * 6048e5, s: Object.fromEntries(KEYS.map((k, j) => [k, s[j]])) }))); go({ v: 'result' }); });
 await wait(800); bild('ergebnis');
 await page.evaluate(() => go({ v: 'tools', tab: 'card' })); await wait(800); bild('karte');
+await page.locator('#shareCard').click(); await wait(3000); bild('teilen');
+const vorn = (sh('dumpsys', 'window').match(/mCurrentFocus=[^\n]*/) || ['?'])[0]; assert.match(vorn, /chooser|resolver/i, 'Teilen öffnet nichts: ' + vorn);
+await taste(); assert.ok(await page.evaluate(() => here.v === 'tools')); console.log('✓ „Karte teilen“ öffnet die Auswahl des Handys');
 await taste(); assert.ok(await page.evaluate(() => here.v === 'result')); console.log('✓ Zurück-Taste geht zur vorigen Ansicht');
-stop(); sh('cmd', 'uimode', 'night', 'yes'); start(); page = await seite(); await wait(1500);
-assert.ok(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)); bild('dunkel'); console.log('✓ dunkle Ansicht folgt dem Handy');
+
+// Links nach außen öffnen im Browser, nicht in der App
+await page.evaluate(() => go({ v: 'start' })); assert.deepEqual(fehler(), [], 'Fehler im Protokoll'); adb('logcat', '-c');
+await page.locator('.brand a').click(); await wait(3000);
+const links = protokoll('ActivityTaskManager:I').filter(l => /START u0/.test(l)).map(l => l.replace(/^.*START u0/, 'START'));
+assert.ok(links.some(l => /VIEW .*dat=https:\/\/(www\.)?mayoka\.at/.test(l)), 'Logo öffnet nichts: ' + links.join(' | ')); console.log('✓ Logo öffnet mayoka.at im Browser');
+start(); await wait(1500); assert.ok(await page.evaluate(() => here.v === 'start' && document.visibilityState === 'visible'), 'App ist nach dem Browser nicht mehr da');
+
+// Handy wechselt bei offener App auf dunkel (z. B. abends): Seite und Leisten müssen zusammenpassen
+const dunkel = () => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+sh('cmd', 'uimode', 'night', 'yes'); await wait(3000);
+console.log('· Wechsel bei offener App: Seite ist', await dunkel() ? 'dunkel' : 'hell'); await leisten('wechsel', await dunkel()); console.log('✓ Leisten wechseln mit');
+stop(); start(); page = await seite(); await wait(1500);
+assert.ok(await dunkel()); await leisten('dunkel', true); console.log('✓ dunkle Ansicht folgt dem Handy');
 assert.deepEqual(fehler(), [], 'Fehler im Protokoll');
 await device.close(); console.log('Alles in Ordnung'); process.exit(0);

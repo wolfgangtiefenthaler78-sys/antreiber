@@ -39,9 +39,10 @@ window.addEventListener("error", function(){
 /* Eine ruhige Spalte auf sanftem MAYOKA-Hintergrund (Orange oben, Hellblau unten), eine Aussage pro Bildschirm.
    Antreiber-Farben (--d-…): jedes Paar ist auch bei Rot-Grün- und Blau-Gelb-Schwäche unterscheidbar, hell und dunkel.
    Schrift nie in Antreiber-Farbe setzen, immer Farbpunkt und Name daneben.
-   --ctl: Rand von Feldern zum Antippen (mindestens 3:1), --line: nur Zierde. */
+   --ctl: Rand von Feldern zum Antippen (mindestens 3:1), --line: nur Zierde.
+   --edge: Android-App: So weit läuft der Hintergrund oben und unten in die Farbe der Handy-Leisten aus. */
 :root{
-  --mk-orange:#fb8a40; --mk-blue:#5cc0de;
+  --mk-orange:#fb8a40; --mk-blue:#5cc0de; --edge:0px;
   --bg:#fdf6f0; --glow-o:rgba(251,138,64,.28); --glow-b:rgba(92,192,222,.30);
   --surface:rgba(255,255,255,.82); --surface-solid:#ffffff; --fg:#2a2420; --muted:#5f554e; --line:#ecdcd0; --ctl:#a08b7c;
   --accent:#9f4711; --accent-ink:#ffffff; --accent-soft:#fde9da; --danger:#b3261e;
@@ -65,6 +66,7 @@ body{margin:0;min-height:100vh;color:var(--fg);font:17px/1.55 var(--f-text);  /*
 body.hasbar{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}
 body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;
   background:
+    linear-gradient(var(--bg), transparent var(--edge)), linear-gradient(0deg, var(--bg), transparent var(--edge)),
     radial-gradient(120% 60% at 0% 0%, var(--glow-o), transparent 60%),
     radial-gradient(110% 60% at 100% 100%, var(--glow-b), transparent 62%),
     var(--bg)}
@@ -108,6 +110,7 @@ button{font:inherit;cursor:pointer;color:inherit}
 .topbar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:8px;
   padding:calc(env(safe-area-inset-top,0px) + 8px) 0 8px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax);
   border-image:radial-gradient(120vw 60vh at calc(50% - 50vw) 0, var(--glow-o), transparent 60%) fill 0 / 0 / 0 100vmax}  /* gleicher Verlauf wie der Hintergrund, über die ganze Breite */
+.topbar::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:calc(50% - 50vw);width:100vw;background:linear-gradient(var(--bg), transparent var(--edge))}
 .topbar .eyebrow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .topbar .btn{flex:none}
 
@@ -227,7 +230,7 @@ details[open]>summary::after{content:"–"}
 .hist .when{font-family:var(--f-num);font-size:13px;color:var(--muted)}
 
 /* ---- Werkzeuge ---- */
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}   /* bei großer Schrift bekommt das längste Wort mehr Platz */
 .tab{border:1px solid var(--ctl);background:var(--surface);border-radius:12px;padding:10px 4px;min-height:68px;font-weight:700;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
 .tab .ico{width:22px;height:22px;stroke-width:2}
 .tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -683,6 +686,7 @@ const MAIL = "office@mayoka.at";
 const cap = window.capacitorExports;
 const isNative = !!(cap && cap.Capacitor && cap.Capacitor.isNativePlatform());
 const platform = isNative ? cap.Capacitor.getPlatform() : "web";
+if (platform==="android") document.documentElement.style.setProperty("--edge","72px");
 const Share = isNative ? cap.registerPlugin("Share") : null;
 const App = isNative ? cap.registerPlugin("App") : null;
 const isWeb = !isNative && !!window.__AB_WEB;   // Web-Fassung (GitHub Pages)
