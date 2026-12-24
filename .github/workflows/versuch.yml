@@ -1,0 +1,30 @@
+name: Versuch Umstieg
+# Vorübergehend: Umstieg von der alten auf die neue, veröffentlichte App (echte Dateien). Wird danach wieder entfernt.
+on:
+  push:
+    branches: ['claude/loving-dijkstra-c9lzzt']
+permissions:
+  contents: read
+jobs:
+  umstieg:
+    name: Umstieg (Android-Stufe ${{ matrix.api }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [35, 33, 31, 29]
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          B=https://github.com/${{ github.repository }}/releases
+          curl -sfL -o alt.apk $B/download/v1.0.10/antreiber.apk && curl -sfL -o neu.apk $B/latest/download/antreiber.apk && ls -l alt.apk neu.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.api == 29 && 'Nexus 5' || 'pixel_6' }}
+          script: node versuch/umstieg.mjs ${{ matrix.api }} 1.0.11 94f0e558be05
