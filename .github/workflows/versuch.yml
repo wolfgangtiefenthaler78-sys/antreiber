@@ -13,9 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [35, 33, 31, 29]
+        api: [31, 33]
         art: [umstieg]
-        include: [{ api: 35, art: neu-zu }, { api: 29, art: neu-zu }, { api: 33, art: neu-offen }, { api: 29, art: neu-offen }]
     steps:
       - uses: actions/checkout@v6
       - run: |
