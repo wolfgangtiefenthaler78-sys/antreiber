@@ -15,10 +15,11 @@ const finde = async (muster, rollen = 0) => { let alle = []; for (let i = 0; i <
 const tippe = async (muster, rollen) => { const { b } = await finde(muster, rollen); sh('input', 'tap', (b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1); await wait(900); };
 const netz = async an => { for (const n of ['wifi', 'data']) sh('svc', n, an ? 'enable' : 'disable'); for (let i = 0; i < 30; i++) { const da = /VALIDATED/.test((sh('dumpsys', 'connectivity').match(/NetworkAgentInfo[^\n]*/g) || []).join('\n')); if (da === an) return; await wait(1000); } sag('Netz ließ sich nicht sicher umschalten auf', an); };
 const kekse = () => sh(`find /data/data/${APP}/app_webview -name "Cookies*" -exec grep -l github {} + ; true`).trim().split('\n').filter(Boolean).length;
-const profil = async () => { await tippe(/^Balken/, 6); const p = {}; for (let i = 0; i < 6 && Object.keys(p).length < 5; i++) { if (i) { wisch(); await wait(700); } const t = knoten().map(n => n.text); t.forEach((x, j) => { const n = NAMEN.find(n => x === n || x.startsWith(n + ' ')); const w = n && [x.slice(n.length), t[j + 1] || '', t[j + 2] || ''].map(s => s.match(/^\s*(\d{2}) (P|Punkte)\b/)).find(Boolean); if (w && !(n in p)) p[n] = +w[1]; }); } return p; };
-const nummer = async () => (await finde(/^(Android-)?App \d/, 14)).text;
+const profil = async () => { await tippe(/^Balken/, 6); const p = {}, gelesen = []; for (let i = 0; i < 7 && Object.keys(p).length < 5; i++) { if (i) { wisch(); await wait(700); } const t = knoten().map(n => n.text.replace(/[„“!]/g, '').replace(/\s+/g, ' ').trim()); gelesen.push(...t); t.forEach((x, j) => { const n = NAMEN.find(n => x === n || x.startsWith(n + ' ')); const w = n && [x.slice(n.length), t[j + 1] || '', t[j + 2] || ''].map(s => s.match(/^\s*(\d{2}) (P|Punkte)\b/)).find(Boolean); if (w && !(n in p)) p[n] = +w[1]; }); } if (Object.keys(p).length < 5) sag('gelesen wurde:', [...new Set(gelesen)].join(' | ').slice(0, 1500)); return Object.fromEntries(NAMEN.filter(n => n in p).map(n => [n, p[n]])); };
+const ende = async () => { for (let i = 0; i < 9; i++) sh('input', 'swipe', B >> 1, H * .8 | 0, B >> 1, H * .25 | 0, 120); await wait(1200); };
+const nummer = async () => { await ende(); return (await finde(/^(Android-)?App \d/, 4)).text; };
 
-adb('root'); await wait(3000); adb('wait-for-device'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
+for (let i = 0; i < 6; i++) { try { adb('root'); break; } catch { await wait(4000); } } await wait(3000); adb('wait-for-device'); sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
 if (api > 30) for (let i = 0; i < 20 && !/\[x\] com\.android\.systemui:/.test(sh('cmd', 'overlay', 'list')); i++) await wait(2000);
 sag('Android', sh('getprop', 'ro.build.version.release').trim(), '·', (sh('dumpsys', 'webviewupdate').match(/Current WebView package[^\n]*/) || ['?'])[0]);
 
@@ -33,7 +34,7 @@ for (const n of [4, 2, 5]) { sh('input', 'text', String(n)); await wait(700); } 
 stop(); start(); await finde(/^Weitermachen/, 4); sag('alte App: Test angefangen, 3 Antworten gespeichert ·', await nummer());
 
 // 2) Alte App sucht nach Neuerungen
-await netz(true); await tippe(/^Nach Neuerungen suchen/, 10); let m = ''; for (let i = 0; i < 25; i++) { await wait(1000); m = (knoten().find(n => /^(Sie haben die neueste|Neue Version geladen|Eine neue Version der App|Prüfen hat nicht)/.test(n.text)) || {}).text || ''; if (m) break; }
+await netz(true); await tippe(/^Nach Neuerungen suchen/, 10); let m = ''; for (let i = 0; i < 25; i++) { await wait(1000); m = (knoten().find(n => /^(Sie haben die neueste|Neue Version geladen|Eine neue Version der App|Prüfen hat nicht)/.test(n.text)) || {}).text || ''; if (m) break; } await wait(3000); m = knoten().filter(n => /^(Sie haben die neueste|Neue Version geladen|Eine neue Version|Prüfen hat nicht)/.test(n.text)).map(n => n.text).join(' / ');
 sag('alte App sagt:', m, '· Knopf unten:', knoten().filter(n => /^Jetzt /.test(n.text)).map(n => n.text).join(', ')); adb('logcat', '-c');
 await tippe(/^Jetzt aktualisieren/); await wait(3500);
 const ziel = adb('logcat', '-d', '-s', 'ActivityTaskManager:I').toString().split('\n').filter(l => /START u0.*VIEW/.test(l)).map(l => (l.match(/dat=\S+/) || [''])[0]); sag('„Jetzt aktualisieren“ öffnet:', ziel[0] || 'nichts'); assert.ok(/dat=https:\/\/github\.com/.test(ziel.join(' ')), 'Download öffnet sich nicht');
