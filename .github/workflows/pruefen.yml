@@ -85,6 +85,13 @@ jobs:
           arch: x86_64
           profile: Nexus 5
           script: node scripts/handy-test.mjs 29
+      # Generalprobe: dieselben Schritte wie beim Veröffentlichen (android.yml), nur ohne Unterschrift
+      - name: Fassungen zum Veröffentlichen bauen (Probe)
+        if: github.ref != 'refs/heads/main' && !cancelled()
+        run: |
+          AB_STORE=1 npm run android && (cd android && ./gradlew bundleRelease --no-daemon)
+          npm run android && (cd android && ./gradlew assembleRelease --no-daemon)
+          ls -l android/app/build/outputs/bundle/release/app-release.aab android/app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Test-App und Bilder ablegen
         if: always()
         uses: actions/upload-artifact@v7
