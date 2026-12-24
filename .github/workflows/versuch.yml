@@ -1,5 +1,5 @@
-name: Versuch Start
-# Vorübergehend: startet die App viele Male und prüft, ob alle Antworten der Android-Hülle ankommen. Wird danach wieder entfernt.
+name: Versuch Handy-Prüfung
+# Vorübergehend: lässt scripts/handy-test.mjs auf vielen frischen Handys gleichzeitig laufen, um Zufalls-Aussetzer zu finden. Wird danach wieder entfernt.
 on:
   push:
     branches: ['claude/loving-dijkstra-c9lzzt']
@@ -20,20 +20,20 @@ jobs:
         run: |
           chmod +x gradlew
           for i in 1 2 3; do ./gradlew --version --no-daemon && break; sleep $((i*20)); done
-          M=app/src/main/java/at/mayoka/antreiber/MainActivity.java; cp $M /tmp/neu.java; sed -i '/^        keineCookies();$/d' $M; ! diff /tmp/neu.java $M
-          ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../alt.apk
-          cp /tmp/neu.java $M; ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../antreiber.apk; ./gradlew --stop
+          ./gradlew assembleDebug --no-daemon && cp app/build/outputs/apk/debug/app-debug.apk ../antreiber.apk
       - uses: actions/upload-artifact@v7
-        with: { name: versuch-apk, path: '*.apk', retention-days: 1 }
-  starten:
+        with: { name: versuch-apk, path: antreiber.apk, retention-days: 1 }
+  handy:
     needs: bauen
-    name: Starten ${{ matrix.nr }} (${{ matrix.api }})
+    name: Handy ${{ matrix.nr }} (${{ matrix.api }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        include: [{ nr: 1, api: 35, art: kekse }, { nr: 2, api: 29, art: kekse }, { nr: 3, api: 35, art: start }, { nr: 4, api: 35, art: start }, { nr: 5, api: 35, art: start }, { nr: 6, api: 35, art: start }, { nr: 7, api: 35, art: start }, { nr: 8, api: 35, art: start }, { nr: 9, api: 35, art: start }, { nr: 10, api: 35, art: start }, { nr: 11, api: 35, art: start }, { nr: 12, api: 35, art: start }, { nr: 13, api: 35, art: start }, { nr: 14, api: 35, art: start }]
+        nr: [1, 2, 3, 4, 5, 6, 7, 8]
+        api: [35]
+        include: [{ nr: 9, api: 33 }, { nr: 10, api: 29 }, { nr: 11, api: 29 }, { nr: 12, api: 29 }]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -43,11 +43,11 @@ jobs:
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          npm i --no-save playwright@1.63.0 && npx playwright install android
+          npm ci && npm i --no-save playwright@1.63.0 && npx playwright install android
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          profile: pixel_6
-          script: node versuch/${{ matrix.art }}.mjs
+          profile: ${{ matrix.api == 29 && 'Nexus 5' || 'pixel_6' }}
+          script: node scripts/handy-test.mjs ${{ matrix.api }}
