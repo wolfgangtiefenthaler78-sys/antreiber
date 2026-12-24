@@ -46,6 +46,8 @@ Stand Dezember 2026: Test mit ausgewählten Personen, noch nicht in den Stores.
   Startet eine neue Version nicht sauber, nimmt der Lader wieder die eingebaute.
 - Nativ: ist `shell` im Release höher, zeigt die App „Jetzt aktualisieren“ → lädt `antreiber.apk`, Installation über die alte.
 - Neue Inhalte müssen auch unter der ältesten verteilten App laufen: keine neuen Dateien aus `static/` voraussetzen, `id="quiz"` muss vorkommen.
+- Nach jeder Veröffentlichung mit höherem `shell`: Umstieg von der alten auf die neue App mit den echten Dateien durchspielen (Ergebnis, angefangener Test, Cookies).
+  Vorlage: `versuch/umstieg.mjs` und `.github/workflows/versuch.yml` im Commit `ba3e1cf` (danach wieder entfernen). 1.0.10 → 1.0.11 geprüft auf Android 10, 13, 15 (auf Android 12 mit WebView 91 kann `uiautomator` die alte App nicht auslesen).
 
 ## Geheimnisse – nie in Code, Commits oder Antworten
 `ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD` (Alias `antreiber`) nur als GitHub-Secrets; Sicherung bei Wolfgang.
