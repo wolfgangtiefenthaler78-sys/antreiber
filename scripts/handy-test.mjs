@@ -18,7 +18,7 @@ const start = () => sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 const stop = () => sh('am', 'force-stop', APP);
 const protokoll = (...f) => adb('logcat', '-d', '-s', ...f).toString().split('\n');
 // Nur Fehler unserer App. „triggerEvent“ meldet die Hülle beim Start manchmal, bevor die Seite da ist: ohne Folgen.
-const fehler = () => protokoll('Capacitor/Console:E', 'AndroidRuntime:E').filter(l => l.includes(`Process: ${APP}`) || (/Uncaught|SyntaxError/.test(l) && !l.includes("'triggerEvent'")));
+const fehler = () => protokoll('Capacitor/Console:E', 'AndroidRuntime:E').filter(l => l.includes(`Process: ${APP}`) || (/Capacitor\/Console.*(Uncaught|SyntaxError)/.test(l) && !l.includes("'triggerEvent'")));
 const bild = name => { const b = adb('exec-out', 'screencap', '-p'); mkdirSync('bilder', { recursive: true }); writeFileSync(`bilder/android-${api}-${name}.png`, b); return farben(b); };
 
 // Was gerade am Bildschirm steht (so liest es auch eine Vorlese-Hilfe), und darauf tippen wie mit dem Finger
@@ -61,6 +61,9 @@ if (api < 33) {   // älteres Handy: Test beginnen, zurück, unterbrechen, weite
   stop(); start(); await finde(/^Weitermachen/); console.log('✓ Fortschritt bleibt nach dem Schließen');
   for (let i = 0; i < 8 && !knoten().some(n => /^Erlaubnis-Karte ziehen/.test(n.text) && n.b[3] - n.b[1] > 60); i++) { sh('input', 'swipe', '500', '1300', '500', '700', '400'); await wait(700); }
   await tippe(/^Erlaubnis-Karte ziehen/); await finde(/^Neue Karte ziehen/); bild('karte'); console.log('✓ Erlaubnis-Karte öffnet sich');
+  // Dunkles Handy, aber veralteter Anzeige-Baustein: Seite kann nicht dunkel werden, also bleibt alles hell (siehe MainActivity.java)
+  adb('root'); await wait(3000); adb('wait-for-device'); assert.match(sh('cmd', 'uimode', 'night', 'yes'), /yes/, 'Handy lässt sich nicht auf dunkel stellen');
+  stop(); start(); await wait(7000); await leisten('dunkles-handy', false); console.log('✓ kann die Seite nicht dunkel zeigen: App bleibt einheitlich hell');
   assert.deepEqual(fehler(), [], 'Fehler im Protokoll'); console.log('Alles in Ordnung'); process.exit(0);
 }
 

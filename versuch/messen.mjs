@@ -15,6 +15,7 @@ const mess = name => {
   const p1 = b.at(l, o + 2), p2 = b.at(r, u - 3), q = b.at(r, Math.min(b.h - 1, u + 3));
   console.log(`· ${fassung} · ${name.padEnd(28)} Leiste ${b.hex(leiste)} Seite ${b.hex(p1)} | unten Seite ${b.hex(p2)} Leiste ${b.hex(q)} | Uhrzeit ${b.kontrast(leiste, 0, 0, Math.round(b.w / 3), o).toFixed(1)}:1 → ${b.nah(leiste, p1) && b.nah(p2, q, 16) ? 'passt' : 'PASST NICHT'}`);
 };
+if (process.argv[3] === '29') { adb('root'); await wait(3000); adb('wait-for-device'); }
 sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); nacht('no'); adb('install', '-r', 'antreiber.apk');
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), '·', (sh('dumpsys', 'webviewupdate').match(/Current WebView package[^\n]*/) || ['?'])[0]);
 start(); await wait(11000); rand = await raender(); mess('1-hell-gestartet');
