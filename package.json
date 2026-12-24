@@ -5,7 +5,8 @@
   "description": "Antreiber-Test (Transaktionsanalyse) als Android-App, MAYOKA andersch gsund",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "android": "node scripts/build.mjs && npx cap sync android"
+    "android": "node scripts/build.mjs && npx cap sync android",
+    "pruefen": "node scripts/pruefen.mjs"
   },
   "dependencies": {
     "@capacitor/android": "7.6.10",

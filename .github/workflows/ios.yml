@@ -2,8 +2,8 @@ name: iPhone-App bauen
 
 # Baut die iPhone-App auf einem Apple-Rechner bei GitHub. Von Hand starten (Actions → „iPhone-App bauen“ → „Run workflow“).
 #
-# Ohne Apple-Zugangsdaten: prüft nur, ob die App fehlerfrei baut (keine installierbare Datei – Apple lässt
-#   ohne Unterschrift nichts auf ein iPhone).
+# Ohne Apple-Zugangsdaten: prüft, ob die App fehlerfrei baut und auf einem nachgestellten iPhone startet
+#   (Bilder unter „Artifacts“). Eine installierbare Datei gibt es nicht: Apple lässt ohne Unterschrift nichts auf ein iPhone.
 # Mit diesen Secrets wird die App unterschrieben und zu TestFlight hochgeladen; Tester bekommen sie dann
 #   über die TestFlight-App oder einen öffentlichen TestFlight-Link (siehe store/app-store.md):
 #   IOS_CERT_P12_B64       – Verteil-Zertifikat (Apple Distribution) als .p12, base64-codiert
@@ -17,17 +17,21 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash   # bricht auch ab, wenn ein Befehl vor „| tail“ scheitert
+
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26   # Apple nimmt Uploads nur noch von Xcode 26 oder neuer an
     timeout-minutes: 60
     env:
       # Sind Apple-Zugangsdaten hinterlegt? (Secrets selbst sind in Bedingungen nicht lesbar, daher hier als Ja/Nein)
       SIGNED: ${{ secrets.IOS_CERT_P12_B64 != '' }}
       UPLOAD: ${{ secrets.IOS_CERT_P12_B64 != '' && secrets.ASC_KEY_P8_B64 != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
@@ -49,6 +53,30 @@ jobs:
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             -derivedDataPath build build | tail -40
           echo "::notice::Die iPhone-App baut fehlerfrei. Für eine installierbare Fassung fehlen die Apple-Secrets (siehe store/app-store.md)."
+
+      - name: App auf einem nachgestellten iPhone starten
+        if: env.SIGNED != 'true'
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath build-sim build | tail -5
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1
+          xcrun simctl install "$ID" build-sim/Build/Products/Debug-iphonesimulator/App.app
+          mkdir -p "$GITHUB_WORKSPACE/bilder"
+          for A in light dark; do
+            xcrun simctl ui "$ID" appearance $A
+            xcrun simctl terminate "$ID" at.mayoka.antreiber 2>/dev/null || true
+            xcrun simctl launch "$ID" at.mayoka.antreiber; sleep 20
+            xcrun simctl io "$ID" screenshot "$GITHUB_WORKSPACE/bilder/iphone-$A.png"
+          done
+      - name: Bilder ablegen
+        if: env.SIGNED != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: iPhone-Bilder
+          path: bilder/
+          retention-days: 14
 
       - name: Zertifikat und Profil einrichten
         if: env.SIGNED == 'true'
@@ -107,7 +135,7 @@ jobs:
 
       - name: iPhone-Datei ablegen
         if: env.SIGNED == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Antreiber-iPhone
           path: antreiber.ipa

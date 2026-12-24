@@ -1,37 +1,45 @@
 name: Android-App bauen und veröffentlichen
 
-# Baut die Antreiber-App. Mit den Secrets ANDROID_KEYSTORE_B64 und ANDROID_KEYSTORE_PASSWORD
-# wird sie unterschrieben und als „neueste Version“ veröffentlicht. Feste Links:
+# Bei jeder Änderung auf main: App durchprobieren (pruefen.yml), bauen, unterschreiben und als „neueste Version“ veröffentlichen.
+# Feste Links:
 #   https://github.com/wolfgangtiefenthaler78-sys/antreiber/releases/latest/download/antreiber.apk
 #   …/latest/download/version.json + app.html (daraus holen installierte Apps Neuerungen selbst)
-# Ohne Secrets entsteht nur eine Test-APK (unter „Artifacts“ des Laufs), nichts wird veröffentlicht.
+# Unterschrieben wird mit den Secrets ANDROID_KEYSTORE_B64 und ANDROID_KEYSTORE_PASSWORD. Fehlen sie, wird nichts veröffentlicht.
+# Diese Datei nicht umbenennen: Die Nummer des Laufs ist die Versionsnummer der App und muss immer steigen.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android
   cancel-in-progress: false
 
 jobs:
+  pruefen:
+    uses: ./.github/workflows/pruefen.yml
+
   apk:
-    runs-on: ubuntu-latest
+    needs: pruefen
+    if: github.ref == 'refs/heads/main'   # von einem anderen Zweig gestartet: nur prüfen, nie veröffentlichen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
       - run: npm ci
-      - run: npm run android
       - name: Schlüssel bereitstellen
         id: key
         env:
@@ -45,57 +53,53 @@ jobs:
               T="$KS"; KS="$PW"; PW="$T"
             fi
             # Leerzeichen/Zeilenumbrüche vom Einfügen entfernen
-            printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks" || { echo "::error::ANDROID_KEYSTORE_B64 ist kein gültiger Schlüssel-Text (Länge ${#KS} Zeichen, erwartet 5780). Bitte den ganzen Text aus ANDROID_KEYSTORE_B64.txt neu einfügen."; exit 1; }
+            printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/release.jks" || { echo "::error::ANDROID_KEYSTORE_B64 ist kein gültiger Schlüssel-Text. Bitte den ganzen Text aus der Sicherung neu einfügen."; exit 1; }
             PWC=$(printf '%s' "$PW" | tr -d ' \r\n\t')
             echo "::add-mask::$PWC"
-            echo "Prüfwert Schlüssel: $(sha256sum "$RUNNER_TEMP/release.jks" | cut -c1-12) (richtig: fcc431ae7fd3) · Länge Text ${#KS} (richtig: 5780) · Länge Passwort ${#PWC} (richtig: 28)"
             if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$PWC" -alias antreiber >/dev/null 2>&1; then
-              echo "::error::Schlüssel oder Passwort passen nicht. Bitte beide Secrets aus Google Drive (Apps › Antreiber – App-Schlüssel) neu einfügen."; exit 1
+              echo "::error::Schlüssel oder Passwort passen nicht. Bitte beide Secrets aus der Sicherung neu einfügen."; exit 1
             fi
             echo "PWC=$PWC" >> "$GITHUB_ENV"
             echo "signed=true" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::Secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD fehlen – es entsteht nur eine Test-APK."
+            echo "::warning::Secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD fehlen. Es wird nichts veröffentlicht. Eine Test-App liegt beim Ablauf „App prüfen“ unter „Artifacts“."
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
-      - name: App bauen
-        working-directory: android
+      - name: App bauen und unterschreiben
+        if: steps.key.outputs.signed == 'true'
         env:
-          AB_KEYSTORE_FILE: ${{ steps.key.outputs.signed == 'true' && format('{0}/release.jks', runner.temp) || '' }}
+          AB_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           AB_KEYSTORE_PASSWORD: ${{ env.PWC }}
           AB_VERSION_CODE: ${{ github.run_number }}
           AB_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
-          chmod +x gradlew
+          cd android && chmod +x gradlew
           for i in 1 2 3 4 5; do ./gradlew --version --no-daemon && break; [ "$i" = 5 ] && exit 1; echo "Gradle-Download fehlgeschlagen, neuer Versuch in $((i*30)) s"; sleep $((i*30)); done
-          if [ "${{ steps.key.outputs.signed }}" = "true" ]; then
-            ./gradlew assembleRelease bundleRelease --no-daemon
-            cp app/build/outputs/apk/release/app-release.apk ../antreiber.apk
-            cp app/build/outputs/bundle/release/app-release.aab ../antreiber.aab
-          else
-            ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk ../antreiber.apk
-          fi
-      - name: Test-APK ablegen (ohne Unterschrift)
-        if: steps.key.outputs.signed != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: Antreiber-Test-APK
-          path: antreiber.apk
+          cd ..
+          # 1) Datei für den Play Store: ohne eigene Suche nach Neuerungen (dort aktualisiert der Store)
+          AB_STORE=1 npm run android
+          (cd android && ./gradlew bundleRelease --no-daemon)
+          cp android/app/build/outputs/bundle/release/app-release.aab antreiber.aab
+          # 2) Datei zum direkten Installieren: sucht selbst nach Neuerungen
+          npm run android
+          (cd android && ./gradlew assembleRelease --no-daemon)
+          cp android/app/build/outputs/apk/release/app-release.apk antreiber.apk
       - name: Als „neueste Version“ veröffentlichen
         if: steps.key.outputs.signed == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.0.${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          name: Antreiber für Android 1.0.${{ github.run_number }}
-          make_latest: true
-          body: |
-            Antreiber-Test (MAYOKA andersch gsund) für Android.
-            Installieren: antreiber.apk am Handy herunterladen und öffnen.
-            Fester Link: https://github.com/wolfgangtiefenthaler78-sys/antreiber/releases/latest/download/antreiber.apk
-          files: |
-            antreiber.apk
-            antreiber.aab
-            dist/version.json
-            dist/app.html
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v1.0.${{ github.run_number }}
+        run: |
+          # Zuerst ein Entwurf mit allen Dateien, dann alles auf einmal sichtbar: So passen version.json, app.html und APK immer zusammen.
+          stand=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo fehlt)
+          if [ "$stand" = false ]; then echo "$TAG ist schon veröffentlicht."; exit 0; fi
+          if [ "$stand" = true ]; then gh release delete "$TAG" --yes; fi   # halb fertiger Entwurf aus einem abgebrochenen Lauf
+          cat > "$RUNNER_TEMP/text.md" <<'TEXT'
+          Antreiber-Test (MAYOKA andersch gsund) für Android.
+
+          Installieren: antreiber.apk am Handy herunterladen und öffnen. Ihre Ergebnisse bleiben bei einer Aktualisierung erhalten.
+          Fester Link: https://github.com/wolfgangtiefenthaler78-sys/antreiber/releases/latest/download/antreiber.apk
+          TEXT
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Antreiber für Android ${TAG#v}" --notes-file "$RUNNER_TEMP/text.md" \
+            antreiber.apk antreiber.aab dist/version.json dist/app.html
+          gh release edit "$TAG" --draft=false --latest

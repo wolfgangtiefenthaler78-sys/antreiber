@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Heller Hintergrund: dunkle Symbole in den Leisten oben und unten (dunkel: siehe values-night) -->
+    <bool name="light_bars">true</bool>
+</resources>

@@ -3,9 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fdf3ea">
-<title>Antreiber</title>
-<meta name="description" content="Selbsttest zu den fünf Antreibern: Welche inneren Sätze treiben mich an? 50 Aussagen, etwa 8 Minuten, alles bleibt am Handy.">
+<script>
+/* Wächter: Startet eine heruntergeladene neue Fassung nicht sauber, geht es sofort mit der eingebauten weiter
+   (Gegenstück zum Lader in scripts/build.mjs). Läuft auch die eingebaute nicht, erscheint ein kurzer Hinweis. */
+window.addEventListener("error", function(){
+  if (window.__AB_OK) return;
+  try{
+    var v = window.__AB_RUNNING, b = window.__AB_BUILTIN;
+    if (v && b && v !== b){
+      localStorage.removeItem("ab-bundle"); localStorage.removeItem("ab-bundle-v"); localStorage.setItem("ab-bundle-bad", v);
+      location.reload(); return;
+    }
+  }catch(e){}
+  document.documentElement.className = "kaputt";
+});
+</script>
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fdf3ea">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1914">
+<title>Antreiber – Was treibt mich an?</title>
+<meta name="description" content="Selbsttest zu den fünf Antreibern: Welche inneren Sätze treiben mich an? 50 Aussagen, etwa 8 Minuten, ohne Anmeldung. Zum Nachdenken, keine Diagnose.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -20,13 +36,16 @@
 @font-face{font-family:"Atkinson Hyperlegible";font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2")}
 
-/* Eine ruhige Spalte auf sanftem MAYOKA-Hintergrund (Orange oben, Hellblau unten), eine Aussage pro Bildschirm */
+/* Eine ruhige Spalte auf sanftem MAYOKA-Hintergrund (Orange oben, Hellblau unten), eine Aussage pro Bildschirm.
+   Antreiber-Farben (--d-…): jedes Paar ist auch bei Rot-Grün- und Blau-Gelb-Schwäche unterscheidbar, hell und dunkel.
+   Schrift nie in Antreiber-Farbe setzen, immer Farbpunkt und Name daneben.
+   --ctl: Rand von Feldern zum Antippen (mindestens 3:1), --line: nur Zierde. */
 :root{
   --mk-orange:#fb8a40; --mk-blue:#5cc0de;
   --bg:#fdf6f0; --glow-o:rgba(251,138,64,.28); --glow-b:rgba(92,192,222,.30);
-  --surface:rgba(255,255,255,.82); --surface-solid:#ffffff; --fg:#2a2420; --muted:#6d625a; --line:#ecdcd0;
-  --accent:#b9561a; --accent-ink:#ffffff; --accent-soft:#fde9da;
-  --d-perfekt:#2b7bb9; --d-stark:#2f8f5b; --d-beeil:#d4622a; --d-streng:#7b5cc4; --d-recht:#c03f7c;
+  --surface:rgba(255,255,255,.82); --surface-solid:#ffffff; --fg:#2a2420; --muted:#5f554e; --line:#ecdcd0; --ctl:#a08b7c;
+  --accent:#9f4711; --accent-ink:#ffffff; --accent-soft:#fde9da; --danger:#b3261e;
+  --d-perfekt:#3286c3; --d-stark:#339a62; --d-beeil:#d85f13; --d-streng:#794bc7; --d-recht:#bb2f85;
   --f-display:"Familjen Grotesk", system-ui, sans-serif;
   --f-text:"Atkinson Hyperlegible", system-ui, sans-serif;
   --f-num:"IBM Plex Mono", ui-monospace, monospace;
@@ -34,216 +53,252 @@
 }
 @media (prefers-color-scheme: dark){:root{
   --bg:#1a1714; --glow-o:rgba(251,138,64,.16); --glow-b:rgba(92,192,222,.13);
-  --surface:rgba(38,32,28,.86); --surface-solid:#26201c; --fg:#f1e9e2; --muted:#b4a79c; --line:#3e342d;
-  --accent:#fb8a40; --accent-ink:#1d1612; --accent-soft:#3a2a1f;
-  --d-perfekt:#3f8fd6; --d-stark:#36a265; --d-beeil:#dc6c34; --d-streng:#9278e0; --d-recht:#d9558f;
+  --surface:rgba(38,32,28,.86); --surface-solid:#26201c; --fg:#f1e9e2; --muted:#b4a79c; --line:#3e342d; --ctl:#7d6c60;
+  --accent:#fb8a40; --accent-ink:#1d1612; --accent-soft:#3a2a1f; --danger:#f28b82;
+  --d-perfekt:#4f9bdc; --d-stark:#33a25c; --d-beeil:#e86501; --d-streng:#8f61e7; --d-recht:#df5aa7;
   color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html{background:var(--bg)}
-body{margin:0;min-height:100vh;color:var(--fg);font:17px/1.55 var(--f-text);background:var(--bg);
-  padding:calc(env(safe-area-inset-top,0px) + 24px) max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(18px,env(safe-area-inset-left,0px))}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+html{background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;min-height:100vh;color:var(--fg);font:17px/1.55 var(--f-text);  /* hier keine Hintergrundfarbe: sie würde den Verlauf darunter verdecken */
+  padding:0 max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 40px) max(18px,env(safe-area-inset-left,0px))}
+body.hasbar{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 190px)}
+body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;
   background:
     radial-gradient(120% 60% at 0% 0%, var(--glow-o), transparent 60%),
     radial-gradient(110% 60% at 100% 100%, var(--glow-b), transparent 62%),
     var(--bg)}
 main{max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
-h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+main>section{min-width:0}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15;overflow-wrap:break-word}
 h1{font-size:clamp(28px,7.5vw,38px);font-weight:700}
 h2{font-size:23px;font-weight:700}
 h3{font-size:19px;font-weight:700}
 p{margin:0}
+a{color:var(--accent)}
+[tabindex="-1"]:focus{outline:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .muted{color:var(--muted)}
 .eyebrow{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:700}
-.stack{display:flex;flex-direction:column;gap:12px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.eyebrow.calm{color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.g4{gap:4px}.g6{gap:6px}.g8{gap:8px}.g16{gap:16px}.g20{gap:20px}.g22{gap:22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;min-width:0}
 button{font:inherit;cursor:pointer;color:inherit}
-.btn{border:0;border-radius:12px;padding:14px 22px;font-weight:700;background:var(--accent);color:var(--accent-ink);min-height:48px}
-.btn.ghost{background:var(--surface);color:var(--fg);border:1px solid var(--line)}
-.btn.small{padding:6px 14px;min-height:36px;font-weight:400}
-.btn:focus-visible,.opt:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 22px;font-weight:700;background:var(--accent);color:var(--accent-ink);min-height:50px;text-align:center;text-decoration:none;line-height:1.25}
+.btn.ghost{background:var(--surface);color:var(--fg);border:1px solid var(--ctl)}
+.btn.small{padding:6px 14px;min-height:44px;font-weight:400}
+.btn.danger{color:var(--danger)}
+.btn.yes{background:transparent;color:var(--danger);border:1px solid currentColor}
+.btn:disabled{opacity:.4;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+.hint{font-size:14px;color:var(--muted)}
+.ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* Text-Knöpfe: große Tippfläche, ohne die Zeile auseinanderzuziehen */
+.linkish{background:none;border:0;padding:11px 0;margin:-11px 0;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;text-align:left}
+.linkish.danger{color:var(--danger)}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;display:inline-block;background:var(--pc,var(--accent))}
+.dot,.fill,.mbar i,.lc .p{forced-color-adjust:none}
+.fail{display:none;max-width:600px;margin:40px auto;padding:18px}
+.kaputt .fail{display:block}
+.kaputt main{display:none}
 
+/* ---- Kopf der Unterseiten: bleibt oben stehen, „Start“ ist immer erreichbar ---- */
+.topbar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:8px;
+  padding:calc(env(safe-area-inset-top,0px) + 8px) 0 8px;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax);
+  border-image:radial-gradient(120vw 60vh at calc(50% - 50vw) 0, var(--glow-o), transparent 60%) fill 0 / 0 / 0 100vmax}  /* gleicher Verlauf wie der Hintergrund, über die ganze Breite */
+.topbar .eyebrow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.topbar .btn{flex:none}
+
+/* ---- Start ---- */
+#start{padding-top:calc(env(safe-area-inset-top,0px) + 24px)}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brand img{height:56px;width:auto;background:#fff;border-radius:12px;padding:5px 8px}
+.brand img{height:56px;width:auto;background:#fff;border-radius:12px;padding:5px 8px;display:block}
+.brand a{display:inline-flex;border-radius:12px}
 .stripe{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--mk-orange) 0 50%,var(--mk-blue) 50% 100%);width:72px}
-
+#go{font-size:18px;min-height:56px;padding:14px 28px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fact{background:var(--surface);border:1px solid var(--ctl);border-radius:12px;padding:10px 6px;text-align:center;font-size:14px;line-height:1.3;color:var(--muted)}
+.fact b{display:block;font-family:var(--f-display);font-size:20px;color:var(--fg)}
+.fact[aria-expanded="true"],.chip[aria-expanded="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
+.facthint{text-align:center;margin-top:-14px}
+.stored{display:grid;gap:6px;margin:0;padding-left:20px}
+.info{border-left:5px solid var(--pc,var(--accent))}
+.hero svg{width:100%;max-width:380px;height:auto;margin:0 auto;display:block}
+.hero{margin:0}
+.cap{font-size:14px;color:var(--muted);text-align:center}
 .drivers{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.chip{display:flex;gap:10px;align-items:baseline;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.dot{width:10px;height:10px;border-radius:50%;flex:none;transform:translateY(1px)}
+.chip{display:flex;gap:10px;align-items:baseline;padding:10px 12px;border:1px solid var(--ctl);border-radius:12px;background:var(--surface);width:100%;text-align:left;line-height:1.35}
 .chip:last-child:nth-child(odd){grid-column:1/-1}
 .chip b{font-family:var(--f-display);font-weight:700}
+.mini{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;align-items:center}
+.mini svg{width:96px;height:96px}
+.saved{border-left:5px solid var(--pc,var(--accent))}
+.saved .big{font-family:var(--f-display);font-weight:700;font-size:21px;line-height:1.25}
+.steps{margin:0;padding-left:22px;display:grid;gap:6px}
+.foot{display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;font-size:14px;color:var(--muted)}
+.foot button,.foot a{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center;text-align:left}
+.ver{font-family:var(--f-num);font-size:12px;color:var(--muted)}
+.warn{border-left:4px solid var(--mk-orange);padding-left:10px}
 
+/* ---- Kurz erklärt ---- */
+.explain .opt{min-height:46px;padding:9px 12px}
+.explain .n{width:26px;height:26px;font-size:13px}
+.explain .step{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.explain .stepno{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-family:var(--f-num);font-size:14px;margin-right:8px;vertical-align:middle}
+
+/* ---- Fragen ---- */
 .progress{height:6px;background:var(--line);border-radius:3px;overflow:hidden}
 .progress>i{display:block;height:100%;background:linear-gradient(90deg,var(--mk-orange),var(--mk-blue));width:0}
-.count{font-family:var(--f-num);font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
-.statement{font-family:var(--f-display);font-weight:500;font-size:clamp(22px,6vw,28px);line-height:1.25;min-height:3.8em;text-wrap:balance}
+.count{font-family:var(--f-num);font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.statement{font-family:var(--f-display);font-weight:500;font-size:clamp(22px,6vw,28px);line-height:1.25;text-wrap:balance}
+#statement{min-height:3.8em}
+.statement.ex{font-size:20px}
 .scale{display:flex;flex-direction:column;gap:8px}
-.opt{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:13px 14px;border-radius:12px;min-height:52px;
-  border:1px solid var(--line);background:var(--surface)}
-.opt .n{font-family:var(--f-num);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);flex:none;font-size:14px}
+.opt{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:12px 14px;border-radius:12px;min-height:54px;border:1px solid var(--ctl);background:var(--surface)}
+.opt .n{font-family:var(--f-num);width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--ctl);flex:none;font-size:14px}
 .opt[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
 .opt[aria-pressed="true"] .n{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.hint{font-size:14px;color:var(--muted)}
+@media (max-height:640px){
+  #quiz{gap:12px}
+  #statement{min-height:2.6em;font-size:21px}
+  #scale .opt{min-height:46px;padding:7px 12px}
+}
 
-.bars{display:flex;flex-direction:column;gap:14px}
-.bar-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+/* ---- Ergebnis ---- */
+.seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--line);align-self:flex-start;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:9px;padding:7px 14px;min-height:44px;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface-solid);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.radar{width:100%;max-width:460px;height:auto;margin:0 auto;display:block;overflow:visible}
+.radar text{font-family:var(--f-display);font-size:16px;fill:var(--fg);font-weight:700}
+.radar text .sc{font-family:var(--f-num);font-size:14px;fill:var(--muted);font-weight:500}
+@media (max-width:360px){.topbar .btn{padding:6px 10px}.topbar .eyebrow{font-size:12px;letter-spacing:.03em}.radar text{font-size:17.5px}.radar text .sc{font-size:16px}}
+.radar .pt{cursor:pointer}
+.radar .pt:focus{outline:none}
+.radar .pt:focus-visible .ring{stroke:var(--accent);stroke-width:4}
+.tip{min-height:1.6em;font-size:15px;text-align:center}
+.bars{display:flex;flex-direction:column;gap:16px}
+.bar-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;align-items:baseline}
 .bar-head b{font-family:var(--f-display);font-weight:700}
-.score{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap}
+.score{font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:14px}
 .track{position:relative;height:14px;background:var(--line);border-radius:7px;margin-top:6px}
-.fill{height:100%;border-radius:7px}
-.mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--muted)}
-.legend{font-size:13px;color:var(--muted)}
-.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid currentColor;margin-left:8px;vertical-align:2px;font-family:var(--f-text)}
-details{border-top:1px solid var(--line);padding-top:14px}
+.fill{height:100%;border-radius:7px;background:var(--pc,var(--accent))}
+.mark{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--muted)}
+.mark.before{width:4px;margin-left:-2px;border-radius:2px;background:var(--fg);box-shadow:0 0 0 1.5px var(--surface-solid)}
+.legend{font-size:14px;color:var(--muted)}
+.axis{display:flex;justify-content:space-between;font-family:var(--f-num);font-size:12px;color:var(--muted)}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:44px;cursor:pointer}
+.chk input{width:24px;height:24px;accent-color:var(--accent);margin:0;flex:none}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid currentColor;margin-left:8px;vertical-align:2px;font-family:var(--f-text);color:var(--accent)}
+details{border-top:1px solid var(--line);padding-top:12px}
 details:first-of-type{border-top:0;padding-top:0}
-summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;min-height:40px}
+details.card{border:1px solid var(--line);padding:12px 18px}
+summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;min-height:46px;border-radius:8px}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"+";margin-left:auto;font-family:var(--f-num);color:var(--muted);font-size:20px}
-details[open] summary::after{content:"–"}
+details[open]>summary::after{content:"–"}
 .detail{display:grid;gap:8px;margin:12px 0 0}
 .detail dt{font-weight:700;font-size:14px;color:var(--muted)}
 .detail dd{margin:0 0 6px}
 .permit{font-family:var(--f-display);font-size:20px;font-weight:700;color:var(--accent)}
 .partner{position:relative;overflow:hidden;padding-top:22px}
-.partner::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--mk-orange) 0 50%,var(--mk-blue) 50% 100%)}
+.partner::before{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,var(--mk-orange) 0 50%,var(--mk-blue) 50% 100%)}
 .src{font-size:14px;color:var(--muted)}
-.src a,.partner a{color:var(--accent)}
-.update{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface-solid);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.08);
-  padding:14px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(18px,env(safe-area-inset-left,0px))}
-.update::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,var(--mk-orange) 0 50%,var(--mk-blue) 50% 100%)}
-.update .in{max-width:600px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
-.update p{flex:1 1 220px}
-.ver{font-family:var(--f-num);font-size:12px;color:var(--muted)}
-.brand a{display:inline-flex;border-radius:12px}
-.brand a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.legal ul{margin:0;padding-left:20px;display:grid;gap:6px}
-.legal mark{background:#ffe58a;color:#2a2420;padding:0 4px;border-radius:4px}
-.legal h2{margin-top:6px}
-.legal a{color:var(--accent)}
-.science ul,.science ol{margin:0;padding-left:20px;display:grid;gap:8px}
-.science h2{font-size:20px;margin-top:8px}
-.science .refs{font-size:14px;color:var(--muted);gap:5px}
-.science a{color:var(--accent)}
-.foot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:14px;color:var(--muted)}
-.foot button,.foot a{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:3px;min-height:32px}
-.install{border-left:5px solid var(--mk-blue)}
-.home{display:inline-flex;align-items:center;gap:6px}
-.home svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.topbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.topbar .row{gap:6px}
-.explain .opt{min-height:44px;padding:9px 12px}
-.explain .n{width:26px;height:26px;font-size:13px}
-.explain .step{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
-.explain .stepno{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-family:var(--f-num);font-size:14px;margin-right:8px;vertical-align:middle}
-.explain .mini svg{width:110px;height:110px}
-.explain .mini{grid-template-columns:110px 1fr}
-.danger{color:#b3261e}
-@media (prefers-color-scheme: dark){.danger{color:#f28b82}}
-.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px}
+.src a{overflow-wrap:anywhere}
 
-.install ol{margin:0;padding-left:20px;display:grid;gap:4px}
-
-/* ---- Einladender Start ---- */
-.hero{display:grid;gap:14px;align-items:center}
-.hero svg{width:100%;max-width:360px;height:auto;margin:0 auto;display:block}
-.cap{font-size:14px;color:var(--muted);text-align:center}
-.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.fact{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center;font-size:14px;line-height:1.3;font-family:var(--f-text);color:var(--muted);cursor:pointer}
-.fact:hover{border-color:var(--accent)}
-.fact[aria-expanded="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
-.fact:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.facthint{text-align:center;margin-top:-6px}
-.stored{display:grid;gap:6px;margin:0;padding-left:20px}
-.fact b{display:block;font-family:var(--f-display);font-size:20px;color:var(--fg)}
-.chip{width:100%;text-align:left;font:inherit;line-height:1.35}
-button.chip:hover{border-color:var(--accent)}
-button.chip[aria-expanded="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
-.chip:focus-visible,.tog:focus-visible,.tab:focus-visible,.seg button:focus-visible,.day:focus-visible,.pt:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.info{border-left:5px solid var(--accent)}
-.mini{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center}
-.mini svg{width:96px;height:96px}
-.linkish{background:none;border:0;padding:0;color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:32px}
-
-/* ---- Grafiken ---- */
-.seg{display:inline-flex;gap:4px;padding:4px;border-radius:12px;background:var(--line);align-self:flex-start;flex-wrap:wrap}
-.seg button{border:0;background:transparent;border-radius:9px;padding:7px 14px;min-height:38px;font-weight:700;color:var(--muted)}
-.seg button[aria-pressed="true"]{background:var(--surface-solid);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.radar{width:100%;max-width:460px;height:auto;margin:0 auto;display:block;overflow:visible}
-.radar text{font-family:var(--f-display);font-size:15px;fill:var(--fg);font-weight:700}
-.radar text .sc{font-family:var(--f-num);font-size:13px;fill:var(--muted);font-weight:500}
-.radar .pt{cursor:pointer}
-.radar .pt:focus{outline:none}
-.radar .pt:focus-visible .ring{stroke:var(--accent);stroke-width:3}
-.tip{min-height:1.6em;font-size:15px;text-align:center}
-.chk{display:flex;gap:10px;align-items:center;font-size:15px;min-height:40px;cursor:pointer}
-.chk input{width:22px;height:22px;accent-color:var(--accent);margin:0}
-.delta{font-family:var(--f-num);font-size:12px;color:var(--muted);margin-left:6px}
-.strip{position:relative;height:22px;margin-top:4px}
-.strip .ln{position:absolute;left:0;right:0;top:10px;height:2px;background:var(--line);border-radius:1px}
-.strip .th{position:absolute;top:2px;bottom:2px;width:2px;background:var(--muted)}
-.strip .dt{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid var(--surface-solid)}
-.axis{display:flex;justify-content:space-between;font-family:var(--f-num);font-size:12px;color:var(--muted)}
+/* ---- Verlauf: je Antreiber eine kleine Linie, gleiche Skala (10 bis 50), gestrichelt = 38 ---- */
+.lines{display:grid;gap:18px}
+.lc{position:relative;height:84px;margin:8px 10px 6px 28px;cursor:pointer}
+.lc svg{position:absolute;top:0;left:0;width:100%;height:100%;overflow:visible}
+.lc line{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.lc line.th{stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+.lc polyline{fill:none;stroke:var(--pc);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.lc .yl{position:absolute;left:-28px;width:20px;text-align:right;transform:translateY(-50%);font:12px/1 var(--f-num);color:var(--muted)}
+.lc .cur{position:absolute;top:-4px;bottom:-4px;width:1px;background:var(--fg);opacity:.45}
+.lc .p{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--pc);box-shadow:0 0 0 2px var(--surface-solid)}
+.lc .p.on{width:14px;height:14px;margin:-7px 0 0 -7px}
+.stepper{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center;text-align:center}
+.stepper .btn{padding:0;font-size:22px}
+.nums{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:10px;font-size:15px}
 .hist{display:flex;flex-direction:column;gap:6px}
-.hist button{display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-height:48px}
+.hist button{display:grid;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--ctl);border-radius:12px;background:var(--surface);min-height:48px}
 .hist button[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
-.hist .when{font-family:var(--f-num);font-size:13px;color:var(--muted);white-space:nowrap}
+.hist .when{font-family:var(--f-num);font-size:13px;color:var(--muted)}
 
 /* ---- Werkzeuge ---- */
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.tab{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 6px;min-height:64px;font-weight:700;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tab{border:1px solid var(--ctl);background:var(--surface);border-radius:12px;padding:10px 4px;min-height:68px;font-weight:700;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center}
+.tab .ico{width:22px;height:22px;stroke-width:2}
 .tab[aria-selected="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .togs{display:flex;flex-direction:column;gap:8px}
-.tog{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:11px 14px;border-radius:12px;min-height:50px;border:1px solid var(--line);background:var(--surface)}
-.tog .box{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);flex:none;display:grid;place-items:center;font-size:15px;line-height:1}
+.tog{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:11px 14px;border-radius:12px;min-height:50px;border:1px solid var(--ctl);background:var(--surface)}
+.tog .box{width:24px;height:24px;border-radius:7px;border:2px solid var(--ctl);flex:none;display:grid;place-items:center;font-size:15px;line-height:1}
+.tog.day .box{border-radius:50%;width:30px;height:30px;font-family:var(--f-num);font-size:14px}
 .tog[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
 .tog[aria-pressed="true"] .box{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.mbar{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 1.5em;gap:10px;align-items:center;font-size:14px}
+.mbar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(40px,1fr) 1.5em;gap:10px;align-items:center;font-size:14px}
 .mbar .t{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
-.mbar .t i{display:block;height:100%;border-radius:5px}
-.mbar .n{font-family:var(--f-num);text-align:right}
-.pcard{position:relative;overflow:hidden;border-radius:20px;padding:30px 22px 22px;background:var(--surface-solid);border:1px solid var(--line);min-height:210px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.06)}
-.pcard::before{content:"";position:absolute;inset:0 0 auto 0;height:8px;background:var(--pc,var(--accent))}
-.pcard .big{font-family:var(--f-display);font-weight:700;font-size:clamp(24px,6.5vw,30px);line-height:1.2;text-wrap:balance}
-.pcard .big.long{font-size:clamp(19px,5vw,23px);line-height:1.3;font-weight:500}
+.mbar i{display:block;height:100%;border-radius:5px;background:var(--pc)}
+.mbar .num{font-family:var(--f-num);text-align:right}
+.pcard{position:relative;overflow:hidden;border-radius:20px;padding:30px 20px 24px;background:var(--surface-solid);border:1px solid var(--line);min-height:250px;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+.pcard::before{content:"";position:absolute;top:0;left:0;right:0;height:8px;background:var(--pc,var(--accent))}
+.pcard .big{font-family:var(--f-display);font-weight:700;font-size:clamp(22px,6.3vw,29px);line-height:1.22;text-wrap:balance}
 .pcard.fresh{animation:pop .25s ease-out 1}
 @keyframes pop{from{transform:scale(.97);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion: reduce){.pcard.fresh{animation:none}}
 .pills{display:flex;flex-wrap:wrap;gap:6px}
-.pills button{display:flex;gap:7px;align-items:center;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;min-height:40px;font-size:14px}
+.pills button{display:flex;gap:7px;align-items:center;border:1px solid var(--ctl);background:var(--surface);border-radius:999px;padding:6px 13px;min-height:44px;font-size:14px}
 .pills button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);font-weight:700}
-.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-.day{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);background:var(--surface);display:grid;place-items:center;font-family:var(--f-num);font-size:14px;min-height:40px;padding:0}
-.day[aria-pressed="true"]{border-style:solid;border-color:var(--pc,var(--accent));background:var(--pc,var(--accent));color:#fff;font-size:18px}
-.saved{border-left:5px solid var(--pc,var(--accent))}
-.saved .big{font-family:var(--f-display);font-weight:700;font-size:21px;line-height:1.25}
-@media (min-width:720px){
-  main{max-width:640px}
-  .hero{grid-template-columns:1.1fr 1fr}
-}
+
+/* ---- Rechtliches, Hintergrund ---- */
+.legal ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.legal h2,.science h2{margin-top:6px}
+.legal,.science{overflow-wrap:break-word}
+.science ul,.science ol{margin:0;padding-left:20px;display:grid;gap:8px}
+.science h2{font-size:20px}
+.science .refs{font-size:14px;color:var(--muted);gap:7px}
+.refs a{overflow-wrap:anywhere}
+
+/* ---- Leiste „Neue Version“ ---- */
+.update{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface-solid);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.08);
+  padding:14px max(18px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 14px) max(18px,env(safe-area-inset-left,0px))}
+.update::before{content:"";position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,var(--mk-orange) 0 50%,var(--mk-blue) 50% 100%)}
+.update .in{max-width:600px;margin:0 auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.update p{flex:1 1 220px}
+@media (min-width:720px){main,.update .in{max-width:640px}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-now" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 9h6M9 13h6"/></symbol>
+  <symbol id="i-plan" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></symbol>
+</defs></svg>
+<noscript><p style="max-width:600px;margin:40px auto">Der Test braucht JavaScript. Bitte schalten Sie es in Ihrem Browser ein.</p></noscript>
+<p class="fail">Die App konnte gerade nicht starten. Bitte schließen Sie sie und öffnen Sie sie noch einmal. Ihre gespeicherten Ergebnisse bleiben erhalten.</p>
 <main>
   <!-- START -->
-  <section id="start" class="stack" style="gap:22px">
+  <section id="start" class="stack g22">
     <div class="brand">
-      <div class="stack" style="gap:8px"><div class="stripe"></div><span class="eyebrow">Selbsttest</span></div>
-      <a href="https://mayoka.at" target="_blank" rel="noopener" aria-label="Zur Website von MAYOKA andersch gsund"><img src="mayoka-logo.png" alt="MAYOKA andersch gsund"></a>
+      <div class="stack g8"><div class="stripe"></div><span class="eyebrow">Selbsttest</span></div>
+      <a href="https://mayoka.at" target="_blank" rel="noopener" aria-label="Zur Website von MAYOKA andersch gsund"><img src="mayoka-logo.png" alt="MAYOKA andersch gsund" height="56"></a>
     </div>
-    <div class="hero">
-      <div class="stack">
-        <h1>Was treibt mich an?</h1>
-        <p>Viele Menschen tragen innere Sätze aus der Kindheit mit sich. Zum Beispiel: „Mach keine Fehler!“ Solche Sätze heißen <b>Antreiber</b>. Sie helfen uns oft. Unter Stress werden sie aber zur Last.</p>
-        <p>Der Test zeigt, welche der fünf Antreiber bei Ihnen stark sind.</p>
-      </div>
-      <figure class="stack" style="margin:0;gap:4px">
-        <div id="heroChart"></div>
-        <figcaption class="cap">Ein Beispiel: So sieht Ihr Profil am Ende aus.</figcaption>
-      </figure>
+    <div class="stack">
+      <h1>Was treibt mich an?</h1>
+      <p id="intro">Viele Menschen tragen innere Sätze mit sich, zum Beispiel: „Mach keine Fehler!“ Solche Sätze heißen <b>Antreiber</b>. Sie helfen uns oft. Unter Stress können sie zur Last werden. Der Test zeigt, welche der fünf Antreiber bei Ihnen am stärksten sind.</p>
     </div>
+    <div class="stack g8" id="cta">
+      <div class="row"><button class="btn" id="go" data-go>Test starten</button></div>
+      <div class="row" id="freshBox" hidden><button class="linkish" id="fresh">Neu anfangen</button></div>
+      <p class="hint">Kostenlos und ohne Anmeldung. Zum Nachdenken, keine Diagnose.</p>
+      <p class="warn" id="note" role="status" hidden></p>
+      <p class="hint warn" id="noSave" hidden>Ihr Browser speichert gerade nichts, zum Beispiel weil ein privates Fenster offen ist. Der Test funktioniert trotzdem. Das Ergebnis ist aber weg, sobald Sie die Seite schließen.</p>
+    </div>
+    <div class="card stack" id="lastCard" hidden></div>
+    <div class="card stack saved" id="savedCard" hidden></div>
     <div class="facts">
       <button class="fact" data-fact="aussagen" aria-expanded="false" aria-controls="factInfo"><b>50</b>kurze Aussagen</button>
       <button class="fact" data-fact="zeit" aria-expanded="false" aria-controls="factInfo"><b>8 Min.</b>Zeit, etwa</button>
@@ -251,103 +306,114 @@ button.chip[aria-expanded="true"]{border-color:var(--accent);box-shadow:inset 0 
     </div>
     <p class="hint facthint">Antippen für mehr dazu.</p>
     <div class="card stack info" id="factInfo" hidden aria-live="polite"></div>
-    <div class="card stack explain" id="explain">
-      <h3>Kurz erklärt – probieren Sie es</h3>
-      <div class="stack" style="gap:8px">
+    <details class="card explain" id="explain" open>
+      <summary><h3>Kurz erklärt – probieren Sie es</h3></summary>
+      <div class="stack" style="padding:6px 0 8px">
         <p><span class="stepno">1</span>Sie lesen eine Aussage und tippen an, wie gut sie zu Ihnen passt:</p>
-        <p class="statement" style="min-height:0;font-size:20px">„Bevor ich etwas abgebe, prüfe ich es lieber noch einmal.“</p>
+        <p class="statement ex">„Bevor ich etwas abgebe, prüfe ich es lieber noch einmal.“</p>
         <div class="scale" id="exScale"></div>
-        <p class="hint">Antworten Sie aus dem Bauch. Denken Sie an Ihren Alltag, nicht an Ihr Wunschbild. Ihre Antworten bleiben auf diesem Handy.</p>
+        <p class="hint">Antworten Sie aus dem Bauch. Denken Sie an Ihren Alltag, nicht an Ihr Wunschbild.</p>
+        <div class="step" id="exStep2" aria-live="polite" hidden></div>
+        <div class="step" id="exStep3" hidden></div>
       </div>
-      <div class="step" id="exStep2" hidden></div>
-      <div class="step" id="exStep3" hidden></div>
-    </div>
-    <div class="row">
-      <button class="btn" id="go">Test starten</button>
-      <button class="btn ghost" id="resume" hidden>Weitermachen</button>
-    </div>
-    <div class="card stack" id="lastCard" hidden></div>
-    <div class="card stack saved" id="savedCard" hidden></div>
+    </details>
+    <figure class="hero stack g4">
+      <div id="heroChart"></div>
+      <figcaption class="cap">Ein Beispiel: So sieht Ihr Profil am Ende aus.</figcaption>
+    </figure>
     <div class="stack">
       <h2>Die fünf Antreiber</h2>
       <p class="hint">Tippen Sie einen an, um mehr zu erfahren. <button class="linkish" data-science style="font-weight:400">Woher kommt das Modell?</button></p>
       <div class="drivers" id="chips"></div>
       <div class="card stack info" id="driverInfo" hidden aria-live="polite"></div>
     </div>
-    <div class="card stack install" id="install" hidden></div>
-    <div class="card stack">
-      <h3>Werkzeuge für den Alltag</h3>
-      <p>Auch ohne Test: Prüfen Sie, was Sie gerade antreibt. Ziehen Sie eine Erlaubnis-Karte. Oder üben Sie sieben Tage lang.</p>
-      <div class="row"><button class="btn ghost" data-tool="now">Werkzeuge öffnen</button></div>
+    <div class="stack">
+      <h2>Werkzeuge für den Alltag</h2>
+      <p>Das geht auch ohne Test:</p>
+      <div class="tabs">
+        <button class="tab" data-tool="now"><svg class="ico" aria-hidden="true"><use href="#i-now"/></svg>Was treibt mich jetzt?</button>
+        <button class="tab" data-tool="card"><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg>Erlaubnis-Karte ziehen</button>
+        <button class="tab" data-tool="plan"><svg class="ico" aria-hidden="true"><use href="#i-plan"/></svg>7-Tage-Übung</button>
+      </div>
     </div>
-    <p class="foot"><button data-legal>Datenschutz und Impressum</button><a href="https://mayoka.at" target="_blank" rel="noopener">mayoka.at</a><button id="checkNow" hidden>Nach Neuerungen suchen</button></p>
-    <p class="hint" id="checkMsg" aria-live="polite" hidden></p>
+    <div class="card stack" id="install" hidden></div>
+    <div class="stack g4">
+      <p class="foot"><button data-legal>Datenschutz und Impressum</button><a href="https://mayoka.at" target="_blank" rel="noopener">mayoka.at</a><a data-mail href="mailto:office@mayoka.at">Rückmeldung per E-Mail</a><button id="checkNow" hidden>Nach Neuerungen suchen</button></p>
+      <p class="hint" id="checkMsg" aria-live="polite" hidden></p>
+    </div>
   </section>
 
   <!-- FRAGEN -->
-  <section id="quiz" class="stack" style="gap:20px" hidden>
-    <div class="stack" style="gap:8px">
-      <div class="topbar">
-        <span class="count" id="count">1 / 50</span>
-        <div class="row"><button class="btn ghost small" id="back">Zurück</button><button class="btn ghost small home" data-home aria-label="Zur Startseite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Start</button></div>
-      </div>
-      <div class="progress"><i id="bar"></i></div>
-      <p class="hint" id="cheer"></p>
+  <section id="quiz" class="stack g16" hidden>
+    <div class="topbar">
+      <button class="btn ghost small" id="back"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Zurück</button>
+      <span class="count" id="count">1 / 50</span>
+      <button class="btn ghost small" data-home aria-label="Zur Startseite. Ihr Fortschritt bleibt gespeichert."><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Start</button>
     </div>
-    <p class="statement" id="statement"></p>
-    <div class="scale" id="scale"></div>
+    <div class="stack g8">
+      <div class="progress" role="progressbar" aria-label="Beantwortet" aria-valuemin="0" aria-valuemax="50" aria-valuenow="0" id="barBox"><i id="bar"></i></div>
+      <div class="row between" style="min-height:44px;flex-wrap:nowrap"><p class="hint" id="cheer"></p><button class="btn ghost small" id="next" style="visibility:hidden">Weiter</button></div>
+    </div>
+    <p class="statement" id="statement" aria-live="polite"></p>
+    <div class="scale" id="scale" role="group" aria-label="Wie gut passt die Aussage zu Ihnen?"></div>
   </section>
 
   <!-- ERGEBNIS -->
-  <section id="result" class="stack" style="gap:22px" hidden>
+  <section id="result" class="stack g22" hidden>
+    <div class="topbar"><span class="eyebrow" id="resultWhen">Ihr Ergebnis</span><button class="btn ghost small" data-home aria-label="Zur Startseite"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Start</button></div>
     <div class="stack">
-      <div class="topbar"><span class="eyebrow" id="resultWhen">Ihr Ergebnis</span><button class="btn ghost small home" data-home aria-label="Zur Startseite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Start</button></div>
       <h1 id="headline"></h1>
       <p id="summary"></p>
+      <p class="hint">Ein, zwei Punkte mehr oder weniger sagen wenig aus.</p>
     </div>
     <div class="card stack">
-      <div class="row" style="justify-content:space-between">
+      <div class="row between">
         <h2>Ihr Profil</h2>
         <div class="seg" role="group" aria-label="Darstellung">
           <button id="viewRadar" aria-pressed="true">Fünfeck</button>
           <button id="viewBars" aria-pressed="false">Balken</button>
         </div>
       </div>
-      <div id="radarBox" class="stack" style="gap:6px">
+      <div id="radarBox" class="stack g6">
         <div id="radar"></div>
-        <p class="tip" id="radarTip" aria-live="polite">Tippen Sie auf einen Punkt.</p>
+        <p class="tip" id="radarTip" aria-live="polite"></p>
       </div>
       <div class="bars" id="bars" hidden></div>
-      <label class="chk" id="cmpRow" hidden><input type="checkbox" id="cmp"><span id="cmpLabel">Mit dem letzten Mal vergleichen</span></label>
+      <label class="chk" id="cmpRow" hidden><input type="checkbox" id="cmp"><span id="cmpLabel"></span></label>
       <p class="legend" id="legend"></p>
     </div>
     <div class="card stack" id="details"></div>
     <div class="card stack">
       <h2>Gleich ausprobieren</h2>
       <p>Wissen allein ändert wenig. Kleine Schritte im Alltag schon.</p>
-      <div class="stack" style="gap:8px">
+      <div class="stack g8">
         <button class="btn" data-tool="card">Erlaubnis-Karte ziehen</button>
-        <button class="btn ghost" id="planFromResult" data-tool="plan">7-Tage-Übung starten</button>
-        <button class="btn ghost" data-tool="now">Was treibt mich gerade an?</button>
+        <button class="btn ghost" id="planFromResult" data-tool="plan">7-Tage-Übung</button>
+        <button class="btn ghost" data-tool="now">Was treibt mich jetzt?</button>
       </div>
     </div>
     <div class="card stack" id="histCard" hidden>
       <h2>Ihr Verlauf</h2>
-      <p class="hint">Jeder Punkt ist ein Test. Der kräftigste Punkt ist der gezeigte Test. Der Strich zeigt 38 Punkte.</p>
-      <div class="stack" id="strips" style="gap:12px"></div>
-      <div class="axis" aria-hidden="true"><span>10</span><span>30</span><span>50</span></div>
-      <h3 style="margin-top:8px">Frühere Tests</h3>
-      <div class="hist" id="histList"></div>
+      <p class="hint">Jeder Punkt ist ein Test. Die gestrichelte Linie zeigt 38 Punkte: Ab hier gilt ein Antreiber als stark.</p>
+      <div class="stepper">
+        <button class="btn ghost small" id="hPrev" aria-label="Test davor">‹</button>
+        <p id="hWhen" aria-live="polite"></p>
+        <button class="btn ghost small" id="hNext" aria-label="Test danach">›</button>
+      </div>
+      <div class="lines" id="lines"></div>
+      <div class="axis" id="hAxis" aria-hidden="true"></div>
+      <details id="histNums"><summary><h3>Alle Zahlen</h3></summary><ul class="nums" id="nums"></ul></details>
+      <details id="histTests"><summary><h3>Ihre Tests öffnen</h3></summary><div class="hist" id="histList" style="margin-top:8px"></div>
+        <p class="hint" id="histMax" style="margin-top:8px" hidden>Gespeichert werden die letzten 12 Tests.</p></details>
     </div>
-    <div class="card stack" id="delCard">
+    <div class="stack g8">
+      <div class="row"><button class="btn" id="share">Ergebnis teilen</button><button class="btn ghost" data-home>Zur Startseite</button></div>
+      <p class="hint" id="copied" aria-live="polite" hidden></p>
+    </div>
+    <div class="card stack">
       <h3>Ergebnis löschen</h3>
-      <p class="hint">Gelöschte Tests sind endgültig weg. Es wird nichts gesichert.</p>
-      <div class="confirm" id="delBox"><button class="btn ghost small danger" id="delOne">Diesen Test löschen</button><button class="btn ghost small danger" id="delAll" hidden>Alle Tests löschen</button></div>
-    </div>
-    <div class="row">
-      <button class="btn" id="share">Ergebnis teilen</button>
-      <button class="btn ghost" id="again">Zur Startseite</button>
-      <span class="hint" id="copied" hidden>In die Zwischenablage kopiert.</span>
+      <p class="hint">Gelöschte Tests sind endgültig weg.</p>
+      <div class="row" id="delBox"><button class="btn ghost small danger" id="delOne">Diesen Test löschen</button><button class="btn ghost small danger" id="delAll">Alle Tests löschen</button></div>
     </div>
     <div class="card stack partner">
       <span class="eyebrow">Partner-Angebot</span>
@@ -358,29 +424,37 @@ button.chip[aria-expanded="true"]{border-color:var(--accent);box-shadow:inset 0 
     </div>
     <div class="stack src">
       <p><b>Wichtig:</b> Der Test hilft beim Nachdenken über sich selbst. Er ist keine Diagnose und nicht wissenschaftlich geprüft. Die Antreiber sind ein Denkmodell aus der Transaktionsanalyse, kein gemessener Persönlichkeitstest.</p>
-      <p>Grundlage: Kahler T. (1975): Drivers – the key to the process of scripts. Transactional Analysis Journal 5(3), 280–284. <a href="https://doi.org/10.1177/036215377500500318" target="_blank" rel="noopener">doi.org/10.1177/036215377500500318</a>. Die Aussagen in diesem Test sind neu formuliert.</p>
-      <p class="foot"><button data-science>Wissenschaftlicher Hintergrund</button><button data-legal>Datenschutz und Impressum</button></p>
+      <p>Grundlage: Kahler T. (1975): Drivers – the key to the process of scripts. Transactional Analysis Journal 5(3), 280–284. <a href="https://doi.org/10.1177/036215377500500318" target="_blank" rel="noopener">doi.org/10.1177/036215377500500318</a>. Die Aussagen in diesem Test sind eigene Formulierungen.</p>
+      <p class="foot"><button data-science>Wissenschaftlicher Hintergrund</button><button data-legal>Datenschutz und Impressum</button><a data-mail href="mailto:office@mayoka.at">Rückmeldung per E-Mail</a></p>
     </div>
   </section>
 
   <!-- HINTERGRUND (Text aus src/hintergrund.html, wird beim Bau eingesetzt) -->
-  <section id="science" class="stack" style="gap:20px" hidden>
+  <section id="science" class="stack g20" hidden>
     <div class="topbar">
+      <button class="btn ghost small" data-back><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Zurück</button>
       <span class="eyebrow">Hintergrund</span>
-      <div class="row"><button class="btn ghost small" id="scienceBack">Zurück</button><button class="btn ghost small home" data-home aria-label="Zur Startseite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Start</button></div>
+      <button class="btn ghost small" data-home aria-label="Zur Startseite"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Start</button>
     </div>
     <h1>Was dahintersteckt</h1>
     <div class="card">
       <!-- HINTERGRUND -->
     </div>
-    <div class="row"><button class="btn" id="go2">Test starten</button></div>
+    <div class="row"><button class="btn" id="go2" data-go>Test starten</button></div>
   </section>
 
   <!-- RECHTLICHES (Text aus src/rechtliches.html, wird beim Bau eingesetzt) -->
-  <section id="legal" class="stack" style="gap:20px" hidden>
+  <section id="legal" class="stack g20" hidden>
     <div class="topbar">
+      <button class="btn ghost small" data-back><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Zurück</button>
       <span class="eyebrow">Rechtliches</span>
-      <div class="row"><button class="btn ghost small" id="legalBack">Zurück</button><button class="btn ghost small home" data-home aria-label="Zur Startseite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Start</button></div>
+      <button class="btn ghost small" data-home aria-label="Zur Startseite"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Start</button>
+    </div>
+    <h1>Datenschutz und Impressum</h1>
+    <div class="card stack">
+      <h3>Meine Daten löschen</h3>
+      <p class="hint">Löscht auf diesem Gerät alle Tests, einen angefangenen Test, den gemerkten Satz, die 7-Tage-Übung und die Liste gesehener Karten.</p>
+      <div class="row" data-wipebox><button class="btn ghost small danger" data-wipe>Alle meine Daten löschen</button></div>
     </div>
     <div class="card">
       <!-- RECHTLICHES -->
@@ -388,105 +462,206 @@ button.chip[aria-expanded="true"]{border-color:var(--accent);box-shadow:inset 0 
   </section>
 
   <!-- WERKZEUGE -->
-  <section id="tools" class="stack" style="gap:20px" hidden>
+  <section id="tools" class="stack g20" hidden>
     <div class="topbar">
+      <button class="btn ghost small" data-back><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Zurück</button>
       <span class="eyebrow">Werkzeuge</span>
-      <div class="row"><button class="btn ghost small" id="toolsBack">Zurück</button><button class="btn ghost small home" data-home aria-label="Zur Startseite"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>Start</button></div>
+      <button class="btn ghost small" data-home aria-label="Zur Startseite"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Start</button>
     </div>
     <h1>Für den Alltag</h1>
     <div class="tabs" role="tablist" aria-label="Werkzeuge">
-      <button class="tab" role="tab" id="tab-now" aria-controls="p-now" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Gerade jetzt</button>
-      <button class="tab" role="tab" id="tab-card" aria-controls="p-card" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 9h6M9 13h6"/></svg>Erlaubnis-Karte</button>
-      <button class="tab" role="tab" id="tab-plan" aria-controls="p-plan" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>7-Tage-Übung</button>
+      <button class="tab" role="tab" id="tab-now" aria-controls="p-now" aria-selected="true"><svg class="ico" aria-hidden="true"><use href="#i-now"/></svg>Gerade jetzt</button>
+      <button class="tab" role="tab" id="tab-card" aria-controls="p-card" aria-selected="false"><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg>Erlaubnis-Karte</button>
+      <button class="tab" role="tab" id="tab-plan" aria-controls="p-plan" aria-selected="false"><svg class="ico" aria-hidden="true"><use href="#i-plan"/></svg>7-Tage-Übung</button>
     </div>
 
-    <div class="stack" id="p-now" role="tabpanel" aria-labelledby="tab-now" style="gap:16px">
+    <div class="stack g16" id="p-now" role="tabpanel" aria-labelledby="tab-now">
       <p>Was passiert gerade in Ihnen? Tippen Sie alles an, was jetzt passt.</p>
       <div class="togs" id="togs"></div>
       <div class="card stack" id="nowOut" aria-live="polite"></div>
     </div>
 
-    <div class="stack" id="p-card" role="tabpanel" aria-labelledby="tab-card" style="gap:16px" hidden>
+    <div class="stack g16" id="p-card" role="tabpanel" aria-labelledby="tab-card" hidden>
       <p>Eine Erlaubnis ist ein freundlicher Satz an sich selbst. Er macht dem Antreiber Platz. Lesen Sie ihn langsam, gern zweimal.</p>
-      <div class="pills" id="cardPills" role="group" aria-label="Karten für"></div>
-      <div class="pcard" id="pcard"></div>
+      <div class="pcard" id="pcard" aria-live="polite"></div>
       <div class="row">
         <button class="btn" id="draw">Neue Karte ziehen</button>
-        <button class="btn ghost" id="keep">Als meinen Satz merken</button>
+        <button class="btn ghost" id="keep" aria-pressed="false">Als meinen Satz merken</button>
+        <button class="btn ghost" id="shareCard">Karte teilen</button>
       </div>
-      <p class="hint" id="cardHint"></p>
+      <p class="hint" id="cardMsg" aria-live="polite" hidden></p>
+      <div class="stack g8">
+        <p class="hint">Karten für:</p>
+        <div class="pills" id="cardPills" role="group" aria-label="Karten für"></div>
+        <p class="hint" id="cardHint"></p>
+      </div>
     </div>
 
-    <div class="stack" id="p-plan" role="tabpanel" aria-labelledby="tab-plan" style="gap:16px" hidden>
-      <p>Wählen Sie einen Antreiber. Machen Sie die kleine Übung jeden Tag einmal. Tippen Sie dann auf den Tag.</p>
+    <div class="stack g16" id="p-plan" role="tabpanel" aria-labelledby="tab-plan" hidden>
+      <p>Sieben Tage, jeden Tag ein kleiner Schritt gegen einen Antreiber. Wählen Sie einen:</p>
       <div class="pills" id="planPills" role="group" aria-label="Antreiber wählen"></div>
-      <div class="card stack saved" id="planCard"></div>
+      <div class="card stack saved" id="planCard" aria-live="polite"></div>
+      <div class="stack g8">
+        <h2>Alle sieben Tage</h2>
+        <p class="hint">Sie können einen Tag auch hier antippen, zum Beispiel wenn Sie etwas nachtragen wollen.</p>
+        <div class="togs" id="planDays"></div>
+        <div class="row" id="planResetBox"><button class="btn ghost small" id="planReset">Von vorne beginnen</button></div>
+      </div>
     </div>
     <p class="hint">Die Werkzeuge helfen beim Nachdenken. Sie sind keine Diagnose und keine Behandlung.</p>
   </section>
   <p class="ver" id="ver"></p>
 </main>
-<div class="update" id="update" hidden><div class="in"><p id="updateText"></p><button class="btn" id="updateBtn"></button><button class="btn ghost small" id="updateLater">Später</button></div></div>
+<div class="update" id="update" role="region" aria-label="Neue Version" hidden><div class="in"><p id="updateText" aria-live="polite"></p><button class="btn" id="updateBtn"></button><button class="btn ghost small" id="updateLater">Später</button></div></div>
 
 <script src="capacitor-core.js"></script>
 <script>
+/* ================= INHALT =================
+   Texte zu den fünf Antreibern. Karten (cards):
+     a = Anlässe: [„Wenn …,“, passende Erlaubnisse aus b, passende Schritte aus c]. Nur diese Paare werden kombiniert,
+         damit jede Karte Sinn ergibt. Neue Sätze hinten anfügen, dann verschieben sich die Nummern nicht.
+     b = Erlaubnisse. Sie beginnen immer mit Zeitwort + „ich“ („darf ich …“), damit daraus auch „Ich darf …“ werden kann.
+     c = kleine Schritte.
+     Ein * am Anfang heißt: Der Satz ergibt nur zusammen mit einem Anlass Sinn. */
 const D = {
   perfekt:{name:"Sei perfekt!",lines:["Sei perfekt!"],color:"--d-perfekt",short:"Alles muss stimmen.",
     strength:"Sie arbeiten genau, gründlich und verlässlich. Auf Ihre Ergebnisse kann man bauen.",
     shadow:"Sie werden schwer fertig. Kleine Fehler kosten Sie viel Kraft. Lob kommt kaum an.",
     stress:"Sie erklären zu viel, prüfen alles mehrmals und kritisieren sich selbst.",
     permit:"Ich bin gut genug, so wie ich bin.",
-    cards:{a:["Wenn ich etwas zum dritten Mal prüfe,", "Wenn mich ein kleiner Fehler lange ärgert,", "Wenn ich eine Nachricht wieder und wieder umschreibe,", "Wenn ich nicht anfangen kann, weil noch nicht alles klar ist,", "Wenn ich beim Lob nur sehe, was fehlt,", "Wenn sich „gut genug“ falsch anfühlt,"],
-      b:["darf ich sagen: Das ist gut genug.", "bin ich trotzdem in Ordnung.", "darf ich es abgeben, so wie es ist.", "darf ich einen Fehler stehen lassen.", "muss ich nicht alles wissen, bevor ich anfange.", "darf ich mich über das freuen, was gelungen ist.", "darf ich mit 80 Prozent zufrieden sein.", "bin ich wertvoll, auch mit Fehlern."],
-      c:["Ich atme einmal aus und gebe es ab.", "Ich lege vorher fest, wann es fertig ist.", "Ich sage mir: Fertig ist besser als perfekt.", "Ich suche heute einmal absichtlich nicht nach Fehlern.", "Ich lobe mich für eine Sache, die heute gelungen ist.", "Ich lasse heute eine Kleinigkeit einfach so."]},
+    cards:{a:[
+        ["Wenn ich etwas zum dritten Mal prüfe,", [0,1,2,3,6,9], [0,1,2,3,7,8,10]],
+        ["Wenn mich ein kleiner Fehler lange ärgert,", [2,3,5,7,8,10,13], [3,4,8,9,10,11]],
+        ["Wenn ich eine Nachricht wieder und wieder umschreibe,", [0,2,3,6,9,11], [2,7,8,10,12]],
+        ["Wenn ich nicht anfange, weil noch nicht alles klar ist,", [3,4,6,8,11,12,13], [2,6,9,10,13]],
+        ["Wenn ich beim Lob nur sehe, was fehlt,", [0,3,5,6,7,11], [3,4,5,9,10,11]],
+        ["Wenn ich mich mit anderen vergleiche,", [3,4,5,7,8,11], [4,9,10,11,14]],
+        ["Wenn ich immer noch etwas verbessern will,", [0,1,2,5,6,9,11], [0,1,2,3,7,8,10]],
+        ["Wenn ich etwas zum ersten Mal mache,", [3,4,6,8,11,12,13], [2,4,6,9,10,13,15]]],
+      b:["darf ich sagen: Das ist gut genug.", "darf ich es abgeben, so wie es ist.", "darf ich einen Fehler stehen lassen.", "bin ich auch mit Fehlern in Ordnung.",
+        "muss ich nicht alles wissen und können.", "darf ich mich über das freuen, was gelungen ist.", "darf ich mit 80 Prozent zufrieden sein.", "bin ich gut genug, so wie ich bin.",
+        "darf ich noch lernen.", "darf ich aufhören, obwohl es noch besser ginge.", "darf ich mir selbst verzeihen.", "muss ich niemandem etwas beweisen.",
+        "darf ich einfach anfangen.", "darf ich Fehler machen."],
+      c:["*Ich atme einmal aus und gebe es ab.", "*Ich lege jetzt fest, wann es fertig ist.", "Ich sage mir: Fertig ist besser als perfekt.", "Ich lasse heute eine Kleinigkeit einfach so.",
+        "Ich schreibe auf, was heute gut gelaufen ist.", "*Ich sage einfach: Danke.", "Ich fange mit einem ganz kleinen Schritt an.", "*Ich stelle mir einen Wecker auf zehn Minuten. Dann ist Schluss.",
+        "*Ich frage mich: Merkt das in einer Woche noch jemand?", "Ich rede mit mir wie mit einem lieben Menschen.", "Ich atme dreimal langsam aus.", "Ich nenne drei Dinge, die schon gut sind.",
+        "*Ich lese sie noch einmal und schicke sie ab.", "*Ich probiere es zehn Minuten und schaue dann weiter.", "Ich denke an etwas, das ich heute besser kann als vor einem Jahr.", "*Ich frage jemanden, der sich auskennt."]},
     signs:["Ich prüfe etwas zum dritten Mal.","Ein kleiner Fehler ärgert mich sehr."],
     now:"Sagen Sie leise: „Das ist gut genug.“ Dann geben Sie es ab.",
-    tip:"Legen Sie vorher fest, wann etwas fertig ist. Zum Beispiel: „80 Prozent reichen hier.“"},
+    tip:"Legen Sie vorher fest, wann etwas fertig ist. Zum Beispiel: „80 Prozent reichen hier.“",
+    days:["Legen Sie bei einer Aufgabe vorher fest, wann sie fertig ist.", "Lesen Sie eine Nachricht nur einmal durch und schicken Sie sie ab.", "Lassen Sie eine Kleinigkeit bewusst so, wie sie ist.",
+      "Schreiben Sie drei Dinge auf, die heute gut genug waren.", "Loben Sie sich für eine Sache. Ohne Aber.", "Machen Sie etwas zum Spaß, das Sie nicht gut können.", "Fragen Sie sich am Abend: Wo haben heute 80 Prozent gereicht?"]},
   stark:{name:"Sei stark!",lines:["Sei stark!"],color:"--d-stark",short:"Zeig keine Schwäche.",
     strength:"Sie bleiben in Krisen ruhig und belastbar. Andere fühlen sich bei Ihnen sicher.",
     shadow:"Sie tragen Lasten allein. Gefühle und Grenzen bemerken Sie oft erst spät.",
     stress:"Sie ziehen sich zurück, wirken kühl und lehnen Hilfe ab.",
     permit:"Ich darf Gefühle zeigen und um Hilfe bitten.",
-    cards:{a:["Wenn ich die Zähne zusammenbeiße,", "Wenn ich niemanden um Hilfe bitten will,", "Wenn ich nach außen ruhig wirke und innen nicht,", "Wenn ich weitermache, obwohl ich erschöpft bin,", "Wenn ich meine Gefühle lieber für mich behalte,", "Wenn ich wieder alles allein tragen will,"],
-      b:["darf ich sagen: Das ist mir zu viel.", "darf ich um Hilfe bitten.", "darf ich zeigen, wie es mir geht.", "darf ich schwach sein und bleibe trotzdem ich.", "darf ich müde sein.", "brauche ich Trost wie jeder Mensch.", "darf ich mir etwas abnehmen lassen.", "bin ich nicht allein."],
-      c:["Ich schreibe einem lieben Menschen, wie es mir wirklich geht.", "Ich lege heute eine Sache aus der Hand.", "Ich sage heute einmal ehrlich: Ich bin müde.", "Ich atme dreimal langsam aus.", "Ich bitte jemanden um einen kleinen Gefallen.", "Ich gönne mir zehn Minuten nur für mich."]},
+    cards:{a:[
+        ["Wenn ich die Zähne zusammenbeiße,", [0,1,3,4,6,8,9], [1,3,5,6,7,9,12]],
+        ["Wenn ich niemanden um Hilfe bitten will,", [0,1,3,6,7,9], [0,1,3,4,6,8]],
+        ["Wenn ich nach außen ruhig wirke und innen nicht,", [0,2,3,5,7,9,12], [0,3,6,7,8,9,11]],
+        ["Wenn ich weitermache, obwohl ich erschöpft bin,", [0,1,4,6,8,9,11], [1,2,3,4,5,10,12]],
+        ["Wenn ich meine Gefühle lieber für mich behalte,", [2,5,7,9,10,12], [0,3,6,8,9,11]],
+        ["Wenn ich wieder alles allein tragen will,", [0,1,3,6,7,9], [0,1,3,4,5,8]],
+        ["Wenn mich etwas verletzt hat,", [2,3,5,7,9,10,12], [0,3,6,8,9,11]],
+        ["Wenn mir zum Weinen ist,", [2,3,5,7,9,11,12], [0,3,5,8,9,11]]],
+      b:["darf ich sagen: Das ist mir zu viel.", "darf ich um Hilfe bitten.", "darf ich zeigen, wie es mir geht.", "darf ich schwach sein.",
+        "darf ich müde sein.", "darf ich mich trösten lassen.", "darf ich mir etwas abnehmen lassen.", "*muss ich nicht allein damit fertig werden.",
+        "darf ich eine Pause machen.", "muss ich nicht immer stark sein.", "darf ich sagen: Das tut mir weh.", "darf ich mir Zeit für mich nehmen.",
+        "darf ich fühlen, was ich fühle."],
+      c:["Ich schreibe einem lieben Menschen, wie es mir wirklich geht.", "Ich gebe heute eine Sache aus der Hand.", "Ich sage heute einmal ehrlich: Ich bin müde.", "Ich atme dreimal langsam aus.",
+        "Ich bitte jemanden um einen kleinen Gefallen.", "Ich nehme mir zehn Minuten nur für mich.", "Ich frage mich: Was fühle ich gerade?", "Ich lockere die Schultern und den Kiefer.",
+        "Ich rufe jemanden an, der mir guttut.", "Ich lege die Hand auf den Bauch und atme ruhig.", "Ich gehe heute früher schlafen.", "Ich schreibe drei Sätze auf, nur für mich.",
+        "Ich setze mich hin und trinke in Ruhe ein Glas Wasser."]},
     signs:["Ich beiße die Zähne zusammen.","Ich will niemanden um Hilfe bitten."],
     now:"Atmen Sie dreimal langsam aus. Schreiben Sie dann einem lieben Menschen, wie es Ihnen wirklich geht.",
-    tip:"Sagen Sie einmal pro Woche jemandem ehrlich, wie es Ihnen geht."},
+    tip:"Sagen Sie einmal pro Woche jemandem ehrlich, wie es Ihnen geht.",
+    days:["Fragen Sie sich heute dreimal: Wie geht es mir gerade?", "Erzählen Sie einem lieben Menschen ehrlich, wie Ihr Tag war.", "Bitten Sie jemanden um einen kleinen Gefallen.",
+      "Machen Sie heute eine Pause, bevor Sie müde sind.", "Geben Sie eine Aufgabe an jemand anderen ab.", "Sagen Sie es heute laut, wenn Ihnen etwas zu viel ist.", "Schreiben Sie auf: Wer ist für mich da, wenn ich Hilfe brauche?"]},
   beeil:{name:"Beeil dich!",lines:["Beeil dich!"],color:"--d-beeil",short:"Schnell, schnell.",
     strength:"Sie sind schnell, flexibel und schaffen viel. Unter Zeitdruck behalten Sie den Überblick.",
     shadow:"Sie hetzen von Termin zu Termin. Erholung und Genuss kommen zu kurz.",
     stress:"Sie unterbrechen andere, machen Flüchtigkeitsfehler und werden ungeduldig.",
     permit:"Ich darf mir Zeit lassen.",
-    cards:{a:["Wenn ich innerlich gehetzt bin,", "Wenn ich mehrere Dinge gleichzeitig mache,", "Wenn ich jemanden unterbrechen will,", "Wenn Warten mich nervös macht,", "Wenn ich mehr plane, als in den Tag passt,", "Wenn sich eine Pause wie verlorene Zeit anfühlt,"],
-      b:["darf ich mir Zeit lassen.", "darf ich eins nach dem anderen tun.", "habe ich Zeit genug für das, was wichtig ist.", "darf ich langsam sein.", "darf ich eine Pause machen.", "darf ich warten, ohne mich zu ärgern.", "darf ich sagen: Nicht alles muss heute fertig werden.", "darf ich den anderen ausreden lassen."],
-      c:["Ich lege alles kurz weg und atme fünfmal ruhig.", "Ich mache jetzt nur eine Sache.", "Ich plane heute zehn Minuten Puffer ein.", "Ich gehe den nächsten Weg bewusst langsamer.", "Ich höre einmal zu, bis der andere fertig ist.", "Ich trinke etwas in Ruhe, ohne aufs Handy zu schauen."]},
+    cards:{a:[
+        ["Wenn ich innerlich gehetzt bin,", [0,1,2,3,4,6,10], [0,1,3,5,8,9,11]],
+        ["Wenn ich mehrere Dinge gleichzeitig mache,", [0,1,3,4,6,9,12], [0,1,6,7,9,11]],
+        ["Wenn ich jemanden unterbrechen will,", [0,3,5,7,12], [4,9,12,13,15]],
+        ["Wenn mich Warten nervös macht,", [0,2,5,8,11], [0,9,14,15,18]],
+        ["Wenn ich mehr plane, als in den Tag passt,", [1,2,4,6,9,10], [1,2,6,11,16]],
+        ["Wenn sich eine Pause wie verlorene Zeit anfühlt,", [0,2,3,4,8,11], [0,5,7,8,9,15]],
+        ["Wenn ich beim Essen schon an das Nächste denke,", [0,1,2,3,4,11], [1,7,9,10,17]],
+        ["Wenn ich schon wieder auf die Uhr schaue,", [0,1,2,3,6,8], [0,1,3,7,9,11,15]]],
+      b:["darf ich mir Zeit lassen.", "darf ich eins nach dem anderen tun.", "habe ich Zeit genug für das, was wichtig ist.", "darf ich langsam sein.",
+        "darf ich eine Pause machen.", "darf ich einfach warten.", "darf ich sagen: Nicht alles muss heute fertig werden.", "darf ich in Ruhe zuhören.",
+        "darf ich einen Moment lang nichts tun.", "darf ich etwas auf morgen verschieben.", "darf ich sagen: Ich brauche noch Zeit.", "darf ich genießen, was gerade ist.",
+        "muss ich nicht sofort antworten."],
+      c:["Ich lege alles kurz weg und atme fünfmal ruhig.", "Ich mache jetzt nur eine Sache.", "Ich plane heute zehn Minuten Puffer ein.", "Ich gehe den nächsten Weg bewusst langsamer.",
+        "*Ich höre zu, bis mein Gegenüber fertig ist.", "Ich trinke etwas in Ruhe, ohne aufs Handy zu schauen.", "Ich streiche eine Sache von der Liste.", "Ich lege das Handy für eine Viertelstunde weg.",
+        "Ich schaue eine Minute lang aus dem Fenster.", "Ich spüre beide Füße am Boden.", "Ich esse heute einmal ganz ohne Handy.", "Ich frage mich: Was ist jetzt wirklich wichtig?",
+        "*Ich atme einmal langsam ein und aus, bevor ich rede.", "*Ich zähle innerlich bis drei.", "*Ich schaue mich um und nenne drei Dinge, die ich sehe.", "Ich lasse die Schultern sinken.",
+        "Ich verschiebe eine Sache auf morgen.", "*Ich schmecke die nächsten drei Bissen ganz bewusst.", "*Ich nehme das Warten als kleine Pause."]},
     signs:["Ich fühle mich innerlich gehetzt.","Ich mache mehrere Dinge gleichzeitig."],
     now:"Legen Sie kurz alles weg. Atmen Sie fünfmal ruhig ein und aus. Dann nur eine Sache.",
-    tip:"Planen Sie Puffer zwischen Terminen ein. Machen Sie eine Sache nach der anderen."},
-  streng:{name:"Streng dich an!",lines:["Streng dich","an!"],color:"--d-streng",short:"Nur Mühe zählt.",
+    tip:"Planen Sie Puffer zwischen Terminen ein. Machen Sie eine Sache nach der anderen.",
+    days:["Planen Sie zwischen zwei Terminen zehn Minuten Puffer ein.", "Essen Sie einmal in Ruhe, ohne Handy.", "Gehen Sie einen Weg bewusst langsam.",
+      "Machen Sie eine Stunde lang immer nur eine Sache.", "Lassen Sie heute alle ausreden.", "Streichen Sie eine Sache von Ihrer Liste.", "Nehmen Sie sich eine halbe Stunde ohne Plan."]},
+  streng:{name:"Streng dich an!",lines:["Streng","dich an!"],color:"--d-streng",short:"Nur Mühe zählt.",
     strength:"Sie sind ausdauernd und geben nicht schnell auf. Schwierige Aufgaben schrecken Sie nicht.",
     shadow:"Sie machen Dinge schwerer als nötig. Vieles wird begonnen, aber nicht beendet.",
     stress:"Sie mühen sich ab, statt einfache Wege zu nutzen. Trotzdem fühlen Sie sich nie fertig.",
     permit:"Ich darf es mir leicht machen.",
-    cards:{a:["Wenn ich mich plage, obwohl es leichter ginge,", "Wenn ich mich nie richtig fertig fühle,", "Wenn ich wieder den schweren Weg wähle,", "Wenn ich zu viel auf einmal anfange,", "Wenn mir Erfolg ohne Mühe verdächtig vorkommt,", "Wenn ich sage: Ich versuche es,"],
-      b:["darf ich es mir leicht machen.", "darf ich den einfachen Weg nehmen.", "darf ich aufhören, wenn es gut ist.", "darf ich mich über Fertiges freuen.", "muss ich mir nichts beweisen.", "darf ich Erfolg annehmen, auch ohne Plage.", "darf ich sagen: Ich mache es – statt: Ich versuche es.", "darf ich sagen: Das Ergebnis zählt, nicht die Mühe."],
-      c:["Ich frage: Was ist der einfachste nächste Schritt?", "Ich beende heute eine kleine Sache ganz.", "Ich streiche eine Aufgabe von der Liste.", "Ich freue mich kurz über etwas, das fertig ist.", "Ich frage jemanden nach dem leichten Weg.", "Ich sage heute: Ich mache es."]},
+    cards:{a:[
+        ["Wenn ich mich plage, obwohl es leichter ginge,", [0,1,2,4,7,11], [0,4,7,8,10,12]],
+        ["Wenn ich mich nie richtig fertig fühle,", [2,3,4,9,10,12], [1,3,6,9,11,12]],
+        ["Wenn ich wieder den schweren Weg wähle,", [0,1,2,4,7,11], [0,4,7,8,10,12]],
+        ["Wenn ich zu viel auf einmal anfange,", [0,4,7,8,11], [0,1,2,11,12]],
+        ["Wenn mir Erfolg ohne Mühe verdächtig vorkommt,", [0,3,4,5,9,10], [3,6,9,10,12]],
+        ["Wenn ich nur sage, dass ich es versuche,", [0,1,4,6,11], [0,1,4,5,10]],
+        ["Wenn ich am Abend nur sehe, was noch offen ist,", [3,4,9,10,12], [3,6,9,11,12]],
+        ["Wenn mir etwas leicht von der Hand geht,", [0,3,4,5,9], [3,6,9,10]]],
+      b:["darf ich es mir leicht machen.", "darf ich den einfachen Weg nehmen.", "darf ich aufhören, sobald es gut ist.", "darf ich mich über Fertiges freuen.",
+        "muss ich mir nichts beweisen.", "darf ich Erfolg annehmen, auch ohne Plage.", "darf ich sagen: Ich mache es.", "darf ich etwas weglassen.",
+        "darf ich eine Sache nach der anderen beenden.", "darf ich stolz sein.", "bin ich wertvoll, auch wenn ich nichts leiste.", "darf ich mir helfen lassen.",
+        "darf ich Feierabend machen."],
+      c:["Ich frage mich: Was ist der einfachste nächste Schritt?", "Ich beende heute eine kleine Sache ganz.", "Ich streiche eine Aufgabe von der Liste.", "Ich freue mich kurz über etwas, das fertig ist.",
+        "Ich frage jemanden nach dem leichten Weg.", "*Ich sage heute: Ich mache es.", "Ich schreibe auf, was heute fertig geworden ist.", "*Ich mache Schluss, sobald es gut ist.",
+        "Ich lasse einen Schritt weg, den niemand braucht.", "Ich mache eine Pause, ohne sie mir zu verdienen.", "Ich sage mir: Es darf leicht gehen.", "Ich lege fest, wann heute Schluss ist.",
+        "Ich atme dreimal langsam aus."]},
     signs:["Ich plage mich, obwohl es leichter ginge.","Ich fühle mich nie richtig fertig."],
     now:"Fragen Sie sich: Was ist der einfachste nächste Schritt? Machen Sie nur diesen.",
-    tip:"Fragen Sie bei jeder Aufgabe: „Wie geht es einfacher?“ Und freuen Sie sich über alles, was fertig ist."},
+    tip:"Fragen Sie bei jeder Aufgabe: „Wie geht es einfacher?“ Und freuen Sie sich über alles, was fertig ist.",
+    days:["Fragen Sie bei einer Aufgabe: Wie geht es einfacher?", "Beenden Sie eine kleine Sache, die schon lange offen ist.", "Sagen Sie heute „Ich mache es“ statt „Ich versuche es“.",
+      "Schreiben Sie am Abend auf, was fertig geworden ist.", "Lassen Sie einen Arbeitsschritt weg, den niemand braucht.", "Bitten Sie jemanden, Ihnen den leichten Weg zu zeigen.", "Tun Sie etwas, das Ihnen leichtfällt. Genießen Sie es."]},
   recht:{name:"Mach es allen recht!",lines:["Mach es","allen recht!"],color:"--d-recht",short:"Sei lieb und gefällig.",
     strength:"Sie sind einfühlsam, hilfsbereit und gut im Team. Sie spüren, was andere brauchen.",
     shadow:"Eigene Wünsche gehen unter. Nein sagen fällt schwer. Kritik trifft tief.",
     stress:"Sie sagen Ja, obwohl Sie Nein meinen. Danach fühlen Sie sich ausgenutzt.",
     permit:"Ich darf auf mich selbst achten.",
-    cards:{a:["Wenn ich Ja sage und Nein meine,", "Wenn ich mich sorge, was andere über mich denken,", "Wenn ich mich schon wieder entschuldige,", "Wenn ich meine Wünsche hinten anstelle,", "Wenn Kritik mich tief trifft,", "Wenn jemand verstimmt ist und ich die Schuld bei mir suche,"],
-      b:["darf ich Nein sagen.", "darf ich auf mich selbst achten.", "bin ich wertvoll, auch wenn mich nicht alle mögen.", "darf ich andere enttäuschen, ohne schlecht zu sein.", "darf ich sagen: Meine Wünsche zählen genauso viel.", "muss ich mich nicht für alles entschuldigen.", "darf ich meine Meinung sagen.", "bin ich nicht für die Laune der anderen verantwortlich."],
-      c:["Ich sage: Ich gebe dir später Bescheid.", "Ich frage mich zuerst: Was will ich selbst?", "Ich lasse heute eine Entschuldigung weg.", "Ich sage einmal freundlich Nein.", "Ich tue heute eine Sache nur für mich.", "Ich spreche eine Meinung aus, die anders ist als die der anderen."]},
+    cards:{a:[
+        ["Wenn ich Ja sage und Nein meine,", [0,1,3,4,8,9,11,12], [0,1,3,6,9,10]],
+        ["Wenn ich mich sorge, was andere über mich denken,", [1,2,6,10,11,13], [1,4,5,8,9]],
+        ["Wenn ich mich schon wieder entschuldige,", [2,5,7,11,13], [2,6,7,8,9]],
+        ["Wenn ich meine Wünsche hinten anstelle,", [0,1,4,6,9,11,12], [1,3,4,5,10,12]],
+        ["Wenn mich Kritik tief trifft,", [1,2,10,11,13], [6,8,9,12,13]],
+        ["Wenn jemand verstimmt ist und ich die Schuld bei mir suche,", [1,2,5,7,11], [2,8,9,11,12]],
+        ["Wenn ich einem Streit ausweiche,", [3,4,6,10,11,12,13], [1,5,6,9]],
+        ["Wenn jemand etwas von mir will und ich keine Kraft habe,", [0,1,3,8,9,11,12], [0,1,3,6,9,12]]],
+      b:["darf ich Nein sagen.", "darf ich auf mich selbst achten.", "bin ich wertvoll, auch wenn mich nicht alle mögen.", "darf ich andere enttäuschen.",
+        "darf ich sagen: Meine Wünsche zählen genauso viel.", "muss ich mich nicht für alles entschuldigen.", "darf ich meine Meinung sagen.", "bin ich nicht für die Laune der anderen verantwortlich.",
+        "darf ich mir Bedenkzeit nehmen.", "darf ich zuerst an mich denken.", "darf ich anders sein als die anderen.", "muss ich es nicht allen recht machen.",
+        "darf ich Grenzen setzen.", "bin ich in Ordnung, auch mit Ecken und Kanten."],
+      c:["*Ich sage: Ich gebe dir später Bescheid.", "Ich frage mich zuerst: Was will ich selbst?", "Ich lasse heute eine Entschuldigung weg.", "Ich sage heute einmal freundlich Nein.",
+        "Ich tue heute eine Sache nur für mich.", "Ich sage heute einmal, was ich anders sehe.", "*Ich atme dreimal langsam aus, bevor ich antworte.", "Ich sage heute einmal Danke statt Entschuldigung.",
+        "Ich denke an einen Menschen, der mich mag, wie ich bin.", "Ich lege die Hand auf den Bauch und atme ruhig.", "Ich schreibe auf, was ich mir heute wünsche.", "*Ich frage nach, statt zu raten.",
+        "Ich nehme mir zehn Minuten nur für mich.", "*Ich frage nach, was genau gemeint ist."]},
     signs:["Ich habe Ja gesagt, obwohl ich Nein meinte.","Ich sorge mich, was andere über mich denken."],
     now:"Sagen Sie: „Ich überlege es mir kurz.“ Fragen Sie sich dann: Was will ich selbst?",
-    tip:"Sagen Sie bei Bitten zuerst: „Ich gebe dir später Bescheid.“ Dann prüfen Sie in Ruhe."}
+    tip:"Sagen Sie bei Bitten zuerst: „Ich gebe dir später Bescheid.“ Dann prüfen Sie in Ruhe.",
+    days:["Sagen Sie bei einer Bitte zuerst: „Ich gebe dir später Bescheid.“", "Fragen Sie sich vor jedem Ja: Was will ich selbst?", "Lassen Sie eine unnötige Entschuldigung weg.",
+      "Sagen Sie einmal freundlich Nein.", "Tun Sie eine Sache nur für sich.", "Sagen Sie einmal, was Sie anders sehen.", "Schreiben Sie drei Wünsche auf, die nur Sie betreffen."]}
 };
+/* Die 50 Aussagen. Wortlaut und Reihenfolge nicht ändern: Antworten sind nach Platz gespeichert, und alte Ergebnisse sollen vergleichbar bleiben. */
 const ITEMS = {
   perfekt:["Bevor ich etwas abgebe, prüfe ich es lieber noch einmal.","Kleine Fehler bei mir selbst ärgern mich lange.","Ich erkläre Dinge gern ganz genau und vollständig.","Halbe Sachen kann ich schwer stehen lassen.","Mir fällt schnell auf, wenn bei anderen etwas nicht stimmt.","Bevor ich anfange, will ich alle Informationen haben.","Ordnung und klare Abläufe sind mir sehr wichtig.","Wenn mich jemand lobt, sehe ich trotzdem, was noch besser ginge.","Eine wichtige Nachricht schreibe ich oft mehrmals um.","„Gut genug“ fühlt sich für mich selten gut an."],
   stark:["Ich zeige nicht gern, wenn es mir schlecht geht.","Um Hilfe zu bitten, fällt mir schwer.","Probleme löse ich am liebsten allein.","In schwierigen Lagen bleibe ich nach außen ruhig.","Über meine Gefühle rede ich bei der Arbeit lieber nicht.","Ich halte viel aus, bevor ich sage: Es ist zu viel.","Wenn andere jammern, werde ich ungeduldig.","Andere halten mich für gelassener, als ich bin.","Schwäche zu zeigen ist mir peinlich.","Ich arbeite weiter, auch wenn ich krank oder erschöpft bin."],
@@ -499,332 +674,474 @@ const Q = [];
 for (let i=0;i<10;i++){ const order = i%2 ? [...KEYS].reverse() : KEYS; order.forEach((k,j)=>Q.push({k,t:ITEMS[k][(i+j*3)%10]})); }
 const SCALE = ["Trifft gar nicht zu","Trifft kaum zu","Trifft teilweise zu","Trifft eher zu","Trifft voll zu"];
 const STRONG = 38;
+const MAX = 12;   // so viele fertige Tests bleiben gespeichert
+const WEB = "https://wolfgangtiefenthaler78-sys.github.io/antreiber/";
+const MAIL = "office@mayoka.at";
 
-// Android-Zusatz (Teilen, Zurück-Taste) – im Browser einfach ohne
+/* ================= UMGEBUNG =================
+   Android- und iPhone-App bringen Zusätze mit (Teilen, Zurück-Taste). Im Browser läuft alles ohne. */
 const cap = window.capacitorExports;
 const isNative = !!(cap && cap.Capacitor && cap.Capacitor.isNativePlatform());
+const platform = isNative ? cap.Capacitor.getPlatform() : "web";
 const Share = isNative ? cap.registerPlugin("Share") : null;
 const App = isNative ? cap.registerPlugin("App") : null;
+const isWeb = !isNative && !!window.__AB_WEB;   // Web-Fassung (GitHub Pages)
+const RUNNING = window.__AB_RUNNING || "web", SHELL = window.__AB_SHELL || 0, UPD = window.__AB_UPDATE || null;
 
 const $ = id => document.getElementById(id);
-try{ localStorage.setItem("ab-boot-ok", window.__AB_RUNNING || "web"); }catch(e){}   // dieser Stand startet (für den Lader)
 const esc = t => String(t).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let answers = new Array(Q.length).fill(0), idx = 0, view = "start", prevView = "start";
-function mkStore(KEY, fallback){ return {
-  get(){ try{ const v = JSON.parse(localStorage.getItem(KEY)||"null"); return v===null ? fallback : v; }catch(e){ return fallback; } },
-  set(v){ try{ localStorage.setItem(KEY, JSON.stringify(v)); }catch(e){} },
-  clear(){ try{ localStorage.removeItem(KEY); }catch(e){} } }; }
-const store = mkStore("antreiber-v1", null);      // laufender Test (Antworten)
-const hist = mkStore("antreiber-hist", []);       // fertige Tests: [{t, s}]
-const saved = mkStore("antreiber-satz", null);    // gemerkter Erlaubnis-Satz {k, t}
-const plan = mkStore("antreiber-plan", {k:null, days:{}});  // 7-Tage-Übung
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const quote = k => `„${D[k].name.length<16 ? D[k].name.replace(/ /g,"\u00a0") : D[k].name}“`;   // kurze Namen nicht in der Mitte umbrechen
+const list = a => a.length<2 ? a.join("") : a.slice(0,-1).join(", ") + " und " + a[a.length-1];
+const names = ks => list(ks.map(quote));
+const col = k => `var(${D[k].color})`;
+const dayKey = () => { const d = new Date(), z = n => String(n).padStart(2,"0"); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; };
+function fmtDate(t){ if(!t) return "früher"; try{ return new Date(t).toLocaleDateString("de-AT",{day:"numeric",month:"short",year:"numeric"}).replace(/ /g,"\u00a0"); }catch(e){ return ""; } }
+function whenText(h, j){   // zwei Tests am selben Tag: Uhrzeit dazu
+  const d = fmtDate(h[j].t);
+  if (!h[j].t || !h.some((e,i)=>i!==j && e.t && fmtDate(e.t)===d)) return d;
+  try{ return d + ", " + new Date(h[j].t).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}); }catch(e){ return d; }
+}
+// Rückfrage direkt an Ort und Stelle. „Nein“ stellt alles wieder her. Beim Wechsel der Ansicht schließt sie sich (siehe render).
+let closeAsk = null;
+function ask(box, text, yes, onYes){
+  if (closeAsk) closeAsk();
+  const fill = nodes => { while (box.firstChild) box.removeChild(box.firstChild); nodes.forEach(x=>box.appendChild(x)); };
+  const old = Array.from(box.childNodes), p = document.createElement("span"), y = document.createElement("button"), n = document.createElement("button");
+  p.textContent = text; y.textContent = yes; y.className = "btn small yes"; n.textContent = "Nein"; n.className = "btn ghost small";
+  const done = closeAsk = () => { closeAsk = null; fill(old); box.removeAttribute("role"); box.removeAttribute("aria-label"); };
+  y.onclick = () => { done(); onYes(); }; n.onclick = () => { done(); const b = box.querySelector("button"); if (b) b.focus({preventScroll:true}); };
+  box.setAttribute("role","group"); box.setAttribute("aria-label", text);
+  fill([p, y, n]); n.focus({preventScroll:true});
+}
 
+/* ================= SPEICHER =================
+   Alles bleibt auf dem Gerät. Lässt der Browser nichts speichern (z. B. privates Fenster), merkt sich die App
+   die Daten bis zum Schließen. Jeder Wert wird beim Lesen geprüft: Beschädigtes wird übergangen statt abzustürzen. */
+const mem = {};
+const raw = {
+  get(k){ if (k in mem) return mem[k]; try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){
+    try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k,v); delete mem[k]; return true; }
+    catch(e){ if (v===null) delete mem[k]; else mem[k] = v; return false; }
+  }
+};
+const canSave = (()=>{ const ok = raw.set("antreiber-probe","1"); raw.set("antreiber-probe",null); return ok; })();
+function mkStore(KEY, clean){ return {
+  get(){ let v = null; try{ v = JSON.parse(raw.get(KEY)||"null"); }catch(e){} return clean(v); },
+  set(v){ return raw.set(KEY, JSON.stringify(v)); },
+  clear(){ raw.set(KEY, null); } }; }
+const isInt = (v,a,b) => Number.isInteger(v) && v>=a && v<=b;
+const text = v => typeof v==="string" ? v : "";
+const obj = v => v && typeof v==="object" && !Array.isArray(v) ? v : {};
+const zero7 = () => [0,0,0,0,0,0,0];
+// laufender Test: 50 Antworten (0 = offen)
+const run = mkStore("antreiber-v1", v => { const a = obj(v).answers;
+  return Array.isArray(a) && !v.done && a.length===Q.length && a.every(x=>isInt(x,0,5)) && a.some(Boolean) ? a.slice() : null; });
+// fertige Tests: [{t: Zeitpunkt, s: {perfekt: 10–50, …}}], älteste zuerst
+const hist = mkStore("antreiber-hist", v => (Array.isArray(v) ? v : []).filter(e=>e && KEYS.every(k=>isInt(obj(e.s)[k],10,50))).map(e=>({t:Number.isFinite(e.t)?e.t:0, s:e.s})).slice(-MAX));
+// gemerkter Satz: {k: Antreiber, t: Satz, c: kleiner Schritt}
+const saved = mkStore("antreiber-satz", v => { v = obj(v); return KEYS.includes(v.k) && text(v.t) ? {k:v.k, t:v.t, c:text(v.c)} : null; });
+// 7-Tage-Übung: {k: gewählter Antreiber, on: gestartet, days: {perfekt: [0/1 × 7], …}, last: {perfekt: "2026-12-24", …}}
+const plan = mkStore("antreiber-plan", v => { v = obj(v); const p = {k:KEYS.includes(v.k)?v.k:null, on:!!v.on, days:{}, last:{}};
+  KEYS.forEach(k=>{ const a = obj(v.days)[k]; if (Array.isArray(a) && a.length===7) p.days[k] = a.map(x=>x?1:0); if (text(obj(v.last)[k])) p.last[k] = v.last[k]; });
+  return p; });
+const seen = mkStore("antreiber-karten3", v => (Array.isArray(v) ? v : []).filter(x=>typeof x==="string"));   // Kennungen schon gezeigter Karten
+
+/* ================= AUSWERTUNG ================= */
+function scores(a){ const s={}; KEYS.forEach(k=>s[k]=0); Q.forEach((q,i)=>s[q.k]+=a[i]); return s; }
 function sortByScore(s){ return [...KEYS].sort((a,b)=>s[b]-s[a]); }
+function lead(s){ const m = Math.max(...KEYS.map(k=>s[k])); return KEYS.filter(k=>s[k]===m); }   // alle, die gleichauf vorne liegen
 function level(v){ return v>=STRONG?"stark":v>=30?"deutlich":v>=22?"mittel":"schwach"; }
-function fmtDate(t){ if(!t) return "früher"; try{ return new Date(t).toLocaleDateString("de-AT",{day:"numeric",month:"short",year:"numeric"}); }catch(e){ return ""; } }
 function lastProfile(){ const h = hist.get(); return h.length ? h[h.length-1].s : null; }
+// Überschrift und Satz zum Ergebnis. Gleichstand wird immer genannt, knapp dahinter Liegendes auch.
+function verdict(s){
+  const order = sortByScore(s), top = lead(s), max = s[order[0]], strong = order.filter(k=>s[k]>=STRONG);
+  const near = order.filter(k=> strong.length ? s[k]<STRONG && s[k]>=STRONG-2 : s[k]<max && s[k]>=max-2);
+  const nearText = near.length ? ` Knapp dahinter: ${list(near.map(k=>`${quote(k)} (${s[k]} Punkte)`))}.` : "";
+  if (strong.length===5) return {head:"Alle fünf Antreiber sind bei Ihnen stark", text:"Diese inneren Sätze bringen gute Seiten mit. Unter Stress können sie zur Last werden. Suchen Sie sich zuerst einen aus, der Sie gerade am meisten beschäftigt."};
+  if (strong.length===1) return {head:`Ihr stärkster Antreiber: ${quote(strong[0])}`, text:`Dieser innere Satz ist bei Ihnen stark (${max} Punkte). Er bringt gute Seiten mit. Unter Stress kann er zur Last werden.${nearText}`};
+  if (strong.length) return {head:`Stark bei Ihnen: ${names(strong)}`, text:`Diese inneren Sätze bringen gute Seiten mit. Unter Stress können sie zur Last werden.${nearText}`};
+  if (top.length===5) return {head:"Alle fünf Antreiber liegen gleichauf", text:`Jeder hat ${max} Punkte. Es sticht also keiner heraus, und keiner gilt als stark.`};
+  return {head:"Kein Antreiber ist bei Ihnen stark", text: top.length===1
+    ? `Am ehesten zeigt sich ${quote(top[0])} (${max} Punkte).${nearText}` : `Am ehesten zeigen sich ${names(top)} (je ${max} Punkte).${nearText}`};
+}
 
-/* ---- Fünfeck (Netzdiagramm) ----
-   Jeder Antreiber hat eine eigene Achse, außen = 50 Punkte, Mitte = 10.
-   Gestrichelte Linie = 38 Punkte (ab hier „stark“). */
-const R = 90;
+/* ================= FÜNFECK (Netzdiagramm) =================
+   Jeder Antreiber hat eine eigene Achse, außen = 50 Punkte, Mitte = 10. Gestrichelt = 38 Punkte (ab hier „stark“). */
+const R = 90, f1 = n => n.toFixed(1);
 function pos(i, v){ const a = (-90 + i*72) * Math.PI/180, r = (Math.min(50,Math.max(10,v))-10)/40*R; return [r*Math.cos(a), r*Math.sin(a)]; }
-const f1 = n => n.toFixed(1);
 function poly(vals){ return KEYS.map((k,i)=>pos(i, vals[k]).map(f1).join(",")).join(" "); }
 function ring(v){ const o={}; KEYS.forEach(k=>o[k]=v); return poly(o); }
 function radarSVG(s, opt={}){
-  const {prev=null, labels="score", interactive=false, mini=false} = opt;
+  const {prev=null, labels="score", interactive=false, mini=false, title="Profil als Fünfeck"} = opt;
   const grid = [20,30,40,50].map(v=>`<polygon points="${ring(v)}" fill="none" stroke="var(--line)" stroke-width="${v===50?1.5:1}"/>`).join("")
     + KEYS.map((k,i)=>{ const [x,y]=pos(i,50); return `<line x1="0" y1="0" x2="${f1(x)}" y2="${f1(y)}" stroke="var(--line)"/>`; }).join("")
     + (mini ? "" : `<polygon points="${ring(STRONG)}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
-  const old = prev ? `<polygon points="${poly(prev)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>` : "";
+  const old = prev ? `<polygon points="${poly(prev)}" fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="1 5" stroke-linecap="round"/>` : "";
   const shape = `<polygon points="${poly(s)}" fill="var(--accent)" fill-opacity=".16" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>`;
+  const label = (k,i)=>{
+    const a = (-90 + i*72) * Math.PI/180, vx = (R+12)*Math.cos(a), vy = (R+12)*Math.sin(a);
+    const lines = D[k].lines, n = lines.length + (labels==="score"?1:0), lh = 18;
+    const anchor = Math.abs(vx) < 5 ? "middle" : vx > 0 ? "start" : "end";
+    const y0 = i===0 ? vy - n*lh + 10 : (i===2||i===3) ? vy + 14 : vy - n*lh/2 + 12;
+    return `<text x="${f1(vx)}" y="${f1(y0)}" text-anchor="${anchor}">` + lines.map((l,j)=>`<tspan x="${f1(vx)}" ${j?`dy="${lh}"`:""}>${l}</tspan>`).join("")
+      + (labels==="score" ? `<tspan class="sc" x="${f1(vx)}" dy="${lh}">${s[k]} Punkte</tspan>` : "") + `</text>`;
+  };
   const pts = KEYS.map((k,i)=>{
-    const [x,y] = pos(i, s[k]);
-    const dot = `<circle class="ring" cx="${f1(x)}" cy="${f1(y)}" r="${mini?5:7}" fill="var(${D[k].color})" stroke="var(--surface-solid)" stroke-width="2"/>`;
-    return interactive
-      ? `<g class="pt" data-k="${k}" tabindex="0" role="button" aria-label="${esc(D[k].name)}: ${s[k]} Punkte"><circle cx="${f1(x)}" cy="${f1(y)}" r="18" fill="transparent"/>${dot}</g>`
-      : dot;
+    const [x,y] = pos(i, s[k]).map(f1), dot = `<circle class="ring" cx="${x}" cy="${y}" r="${mini?5:7}" fill="${col(k)}" stroke="var(--surface-solid)" stroke-width="2"/>`, txt = labels ? label(k,i) : "";
+    return interactive ? `<g class="pt" data-k="${k}" tabindex="0" role="button" aria-label="${D[k].name} ${s[k]} Punkte, ${level(s[k])}"><circle cx="${x}" cy="${y}" r="24" fill="transparent"/>${dot}${txt}</g>` : dot + txt;
   }).join("");
-  let txt = "";
-  if (labels){
-    txt = KEYS.map((k,i)=>{
-      const a = (-90 + i*72) * Math.PI/180, vx = (R+12)*Math.cos(a), vy = (R+12)*Math.sin(a);
-      const lines = D[k].lines.map(l=>esc(l)), n = lines.length + (labels==="score"?1:0), lh = 17;
-      const anchor = Math.abs(vx) < 5 ? "middle" : vx > 0 ? "start" : "end";
-      let y0 = i===0 ? vy - n*lh + 10 : (i===2||i===3) ? vy + 14 : vy - n*lh/2 + 12;
-      const tsp = lines.map((l,j)=>`<tspan x="${f1(vx)}" ${j?`dy="${lh}"`:""}>${l}</tspan>`).join("")
-        + (labels==="score" ? `<tspan class="sc" x="${f1(vx)}" dy="${lh}">${s[k]} P</tspan>` : "");
-      return `<text x="${f1(vx)}" y="${f1(y0)}" text-anchor="${anchor}">${tsp}</text>`;
-    }).join("");
-  }
-  const vb = mini ? "-96 -96 192 192" : "-190 -140 380 280";
-  return `<svg class="${mini?"":"radar"}" viewBox="${vb}" role="img" aria-label="Profil als Fünfeck: ${KEYS.map(k=>`${esc(D[k].name)} ${s[k]} Punkte`).join(", ")}">${grid}${old}${shape}${pts}${txt}</svg>`;
+  return `<svg class="${mini?"":"radar"}" viewBox="${mini ? "-96 -96 192 192" : "-190 -140 380 280"}" role="${interactive?"group":"img"}" aria-label="${title}: ${KEYS.map(k=>`${D[k].name} ${s[k]} Punkte`).join(", ")}">${grid}${old}${shape}${pts}</svg>`;
 }
 
-/* ---- Startseite ---- */
-$("heroChart").innerHTML = radarSVG({perfekt:41,stark:29,beeil:45,streng:25,recht:36}, {labels:"name"});
-$("chips").innerHTML = KEYS.map(k=>`<button class="chip" data-k="${k}" aria-expanded="false" aria-controls="driverInfo"><span class="dot" style="background:var(${D[k].color})"></span><span><b>${D[k].name}</b><br><span class="muted" style="font-size:14px">${D[k].short}</span></span></button>`).join("");
-/* ---- Die drei Kästchen: antippen → kurze Erklärung mit etwas zum Ausprobieren ---- */
+/* ================= NAVIGATION =================
+   Eine Ansicht ist ein kleiner Zustand: {v: Ansicht, tab, t: Zeitpunkt des Tests, n: Tiefe, y: Scroll-Höhe}.
+   Im Browser merkt ihn sich der Verlauf (Zurück-Knopf funktioniert), in der App eine eigene Liste (Zurück-Taste).
+   Direkte Links: #test, #jetzt, #karte, #uebung, #hintergrund, #datenschutz */
+const TITLES = {start:"Antreiber – Was treibt mich an?", quiz:"Test – Antreiber", result:"Ihr Ergebnis – Antreiber", tools:"Werkzeuge – Antreiber", science:"Hintergrund – Antreiber", legal:"Datenschutz und Impressum – Antreiber"};
+const LINKS = {"#test":{v:"quiz"}, "#jetzt":{v:"tools",tab:"now"}, "#karte":{v:"tools",tab:"card"}, "#uebung":{v:"tools",tab:"plan"}, "#hintergrund":{v:"science"}, "#datenschutz":{v:"legal"}};
+let here = {v:"start", n:0}, stack = [];
+const mix = (...a) => Object.assign({}, ...a);
+function go(st, replace){
+  const y = Math.round(window.scrollY);
+  if (isNative){ if (st.v==="start") stack = []; else if (!replace) stack.push(mix(here,{y})); }
+  else {
+    st = mix(st, {n:(here.n||0) + (replace?0:1)});
+    try{ if (!replace) history.replaceState(mix(here,{y}), ""); history[replace?"replaceState":"pushState"](st, "", location.pathname + location.search); }catch(e){}
+  }
+  render(st);
+}
+function back(){
+  if (isNative) render(stack.pop() || {v:"start"});
+  else if (here.n > 0) history.back();
+  else go({v:"start"}, true);
+}
+function fromHash(){
+  const l = isNative ? null : LINKS[(location.hash||"").toLowerCase()];
+  if (l && l.v==="quiz" && !run.get()) newTest();
+  return l ? mix(l, {n:0}) : null;
+}
+function render(st, first){
+  const n = st.n || 0;
+  if (!TITLES[st.v] || (st.v==="result" && !hist.get().length) || (st.v==="quiz" && !openTest())) st = {v:"start", n};
+  clearTimeout(timer); if (closeAsk) closeAsk(); here = st;
+  if (st.v==="start") refreshStart();
+  if (st.v==="quiz") renderQ();
+  if (st.v==="result") fillResult(st.t);
+  if (st.v==="tools") selectTab(st.tab || "now");
+  if (st.v==="science") $("go2").textContent = $("go").textContent;
+  Object.keys(TITLES).forEach(v=>$(v).hidden = v!==st.v);
+  $("ver").hidden = st.v==="quiz"; document.title = TITLES[st.v];
+  window.scrollTo(0, st.y||0);
+  if (!first){ const h = $(st.v).querySelector(st.v==="quiz" ? "#statement" : "h1"); if (h){ h.tabIndex = -1; h.focus({preventScroll:true}); } }
+  showBar();
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-home],[data-back],[data-go],[data-legal],[data-science],[data-tool],[data-fact],[data-wipe]");
+  if (!b) return;
+  const d = b.dataset;
+  if ("home" in d) go({v:"start"});
+  else if ("back" in d) back();
+  else if ("go" in d) { if (!run.get()) newTest(); go({v:"quiz"}); }
+  else if ("legal" in d) go({v:"legal"});
+  else if ("science" in d) go({v:"science"});
+  else if ("fact" in d) toggleFact(b);
+  else if ("wipe" in d) ask(b.closest("[data-wipebox]"), "Wirklich alles löschen? Das lässt sich nicht rückgängig machen.", "Ja, alles löschen", wipe);
+  else {
+    if (d.tool==="card"){ cardFilter = d.k || null; drawCard(true); }
+    if (d.tool==="plan" && d.k) planK = d.k;
+    go({v:"tools", tab:d.tool});
+  }
+});
+
+/* ================= START ================= */
+$("heroChart").innerHTML = radarSVG({perfekt:41,stark:29,beeil:45,streng:25,recht:36}, {labels:"name", title:"Beispiel für ein Profil"});
+$("chips").innerHTML = KEYS.map(k=>`<button class="chip" data-k="${k}" aria-expanded="false" aria-controls="driverInfo"><span class="dot" style="--pc:${col(k)}"></span><span><b>${D[k].name}</b><br><span class="hint">${D[k].short}</span></span></button>`).join("");
+$("chips").addEventListener("click", e=>{
+  const b = e.target.closest(".chip"); if(!b) return;
+  const open = b.getAttribute("aria-expanded")==="true", box = $("driverInfo");
+  $("chips").querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-expanded", c===b && !open));
+  box.hidden = open; if (open) return;
+  const k = b.dataset.k, d = D[k];
+  box.style.setProperty("--pc", col(k));
+  box.innerHTML = `<h3>${d.name}</h3><p><b>Innerer Satz:</b> „${d.short}“</p><p><b>Die gute Seite:</b> ${d.strength}</p><p><b>Die Kehrseite:</b> ${d.shadow}</p><p><b>Erlaubnis:</b> <span class="permit" style="font-size:18px">„${d.permit}“</span></p>
+    <div class="row"><button class="btn ghost small" data-tool="card" data-k="${k}">Karte dazu ziehen</button></div>`;
+  box.scrollIntoView({block:"nearest"});
+});
+$("noSave").hidden = canSave;
+
+// Die drei Kästchen: antippen → kurze Erklärung
 let exQ = -1;
 function factContent(which){
   if (which === "aussagen"){
     exQ = (exQ + 1 + Math.floor(Math.random()*5)) % Q.length;
     const q = Q[exQ];
     return `<h3>50 kurze Aussagen</h3><p>Zu jedem der fünf Antreiber gibt es zehn Aussagen, gut gemischt. Alle sind so kurz wie diese:</p>
-      <p class="statement" style="min-height:0;font-size:20px">„${q.t}“</p>
-      <p class="hint">Diese gehört zu <b style="color:var(${D[q.k].color})">${D[q.k].name}</b>. Zehn Antworten je Antreiber ergeben 10 bis 50 Punkte.</p>
-      <div class="row"><button class="btn ghost small" data-fact="aussagen">Noch ein Beispiel</button></div>`;
+      <p class="statement ex">„${q.t}“</p>
+      <p class="hint"><span class="dot" style="--pc:${col(q.k)}"></span> Diese gehört zu <b>${quote(q.k)}</b>. Zehn Antworten je Antreiber ergeben 10 bis 50 Punkte.</p>
+      <div class="row"><button class="btn ghost small" data-fact="aussagen" data-more>Noch ein Beispiel</button></div>`;
   }
   if (which === "zeit"){
-    const st = store.get(), begun = st && Array.isArray(st.answers) ? st.answers.filter(Boolean).length : 0;
-    return `<h3>Etwa 8 Minuten</h3><p>Pro Aussage reichen ein paar Sekunden – antworten Sie aus dem Bauch. Nach dem Antippen geht es automatisch weiter.</p>
-      <p>Sie können jederzeit unterbrechen: Der Knopf <b>„Start“</b> oben bringt Sie zurück, Ihr Fortschritt bleibt gespeichert, und auf der Startseite steht dann <b>„Weitermachen“</b>.</p>
-      <div><div class="progress"><i style="width:${begun/Q.length*100}%"></i></div><p class="hint" style="margin-top:6px">${begun ? `Sie haben schon ${begun} von ${Q.length} Aussagen beantwortet.` : `So füllt sich der Balken während des Tests – ${Q.length} Aussagen, ein Balken.`}</p></div>`;
+    const a = run.get(), n = a ? a.filter(Boolean).length : 0;
+    return `<h3>Etwa 8 Minuten</h3><p>Pro Aussage reichen ein paar Sekunden. Antworten Sie aus dem Bauch. Nach dem Antippen geht es von selbst weiter.</p>
+      <p>Sie können jederzeit unterbrechen. Oben steht immer der Knopf <b>„Start“</b>. Ihr Fortschritt bleibt gespeichert, und auf der Startseite steht dann <b>„Weitermachen“</b>.</p>
+      <div><div class="progress"><i style="width:${n/Q.length*100}%"></i></div><p class="hint" style="margin-top:6px">${n ? `Sie haben schon ${n} von ${Q.length} Aussagen beantwortet.` : "So füllt sich der Balken während des Tests."}</p></div>`;
   }
-  const h = hist.get(), sv = saved.get(), pl = plan.get(), days = pl.k ? (pl.days[pl.k]||[]).filter(Boolean).length : 0;
-  const items = [];
-  if (h.length) items.push(`${h.length} fertige${h.length===1?"r":""} Test${h.length===1?"":"s"} mit Ergebnis`);
-  const st = store.get(); if (st && !st.done && Array.isArray(st.answers) && st.answers.some(Boolean)) items.push("ein angefangener Test");
-  if (sv) items.push("Ihr gemerkter Erlaubnis-Satz"); if (pl.k) items.push(`die 7-Tage-Übung (${days} von 7 Tagen)`);
-  return `<h3>100 % bleibt am Handy</h3><p>Es gibt kein Konto und keinen Server. Ihre Antworten gehen nirgends hin – auch nicht an uns. Wir können Ihre Ergebnisse nicht sehen.</p>
+  const h = hist.get(), p = plan.get(), items = [];
+  if (h.length) items.push(h.length===1 ? "ein fertiger Test" : `${h.length} fertige Tests`);
+  if (run.get()) items.push("ein angefangener Test");
+  if (saved.get()) items.push("Ihr gemerkter Satz");
+  if (KEYS.some(k=>(p.days[k]||[]).some(Boolean)) || p.on) items.push("Ihre 7-Tage-Übung");
+  if (seen.get().length) items.push("welche Karten Sie schon gesehen haben");
+  return `<h3>100 % bleibt am Handy</h3><p>Es gibt kein Konto. Ihre Antworten werden nirgends hingeschickt, auch nicht an uns. Wir können Ihre Ergebnisse nicht sehen.</p>
     <p><b>Das ist gerade auf diesem Gerät gespeichert:</b></p>
-    ${items.length ? `<ul class="stored">${items.map(i=>`<li>${i}</li>`).join("")}</ul>` : `<p class="hint">Noch nichts – Sie haben noch keinen Test gemacht.</p>`}
-    <p class="hint">Löschen geht jederzeit beim Ergebnis („Diesen Test löschen“) oder indem Sie die App entfernen. Mehr dazu unter <button class="linkish" data-legal>Datenschutz</button>.</p>`;
+    ${items.length ? `<ul class="stored">${items.map(i=>`<li>${i}</li>`).join("")}</ul><div class="row" data-wipebox><button class="btn ghost small danger" data-wipe>Alle meine Daten löschen</button></div>` : `<p class="hint">Noch nichts.</p>`}
+    <p class="hint">Einen einzelnen Test löschen Sie beim Ergebnis. Mehr dazu unter <button class="linkish" data-legal>Datenschutz</button>.</p>`;
 }
-document.addEventListener("click", e=>{
-  const b = e.target.closest("[data-fact]"); if(!b) return;
-  const which = b.dataset.fact, box = $("factInfo"), again = !b.classList.contains("fact");
-  const open = b.getAttribute("aria-expanded") === "true";
-  document.querySelectorAll(".fact").forEach(f=>f.setAttribute("aria-expanded", String(f.dataset.fact === which && (again || !open))));
-  if (open && !again){ box.hidden = true; return; }
-  box.innerHTML = factContent(which); box.hidden = false;
-});
+function toggleFact(b){
+  const which = b.dataset.fact, box = $("factInfo"), more = "more" in b.dataset, close = !more && b.getAttribute("aria-expanded")==="true";
+  document.querySelectorAll(".fact").forEach(f=>f.setAttribute("aria-expanded", f.dataset.fact===which && !close));
+  box.hidden = close; if (close) return;
+  box.innerHTML = factContent(which);
+  if (more) box.querySelector("[data-more]").focus({preventScroll:true}); else box.scrollIntoView({block:"nearest"});
+}
 
-$("chips").addEventListener("click", e=>{
-  const b = e.target.closest(".chip"); if(!b) return;
-  const open = b.getAttribute("aria-expanded")==="true";
-  $("chips").querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-expanded","false"));
-  if (open){ $("driverInfo").hidden = true; return; }
-  b.setAttribute("aria-expanded","true");
-  const d = D[b.dataset.k];
-  $("driverInfo").style.borderLeftColor = `var(${d.color})`;
-  $("driverInfo").innerHTML = `<h3>${d.name}</h3><p><b>Innerer Satz:</b> „${d.short}“</p><p><b>Die gute Seite:</b> ${d.strength}</p><p><b>Die Kehrseite:</b> ${d.shadow}</p><p><b>Erlaubnis:</b> <span class="permit" style="font-size:18px">„${d.permit}“</span></p>`;
-  $("driverInfo").hidden = false;
-});
-
+let explainFor = null;
 function refreshStart(){
-  const s = store.get();
-  const ok = s && Array.isArray(s.answers) && s.answers.length===Q.length && s.answers.some(Boolean);
-  $("resume").hidden = !(ok && !s.done);
-  $("go").textContent = (ok && !s.done) ? "Neu starten" : hist.get().length ? "Test wiederholen" : "Test starten";
-  const h = hist.get();
-  if (h.length){
-    const last = h[h.length-1], top = sortByScore(last.s)[0];
-    $("lastCard").innerHTML = `<div class="mini">${radarSVG(last.s,{labels:false,mini:true})}<div class="stack" style="gap:6px">
-      <span class="eyebrow">Ihr letztes Ergebnis</span><p><b>${D[top].name}</b> war am stärksten (${last.s[top]} Punkte).</p>
-      <p class="hint">${fmtDate(last.t)}${h.length>1?` · ${h.length} Tests gespeichert`:""}</p>
-      <div class="row"><button class="linkish" id="openLast">Ergebnis ansehen</button><button class="linkish danger" id="delLast">Löschen</button></div></div></div>`;
-    $("delLast").onclick = ()=>{ showResult(h.length-1); askDelete(false); $("delCard").scrollIntoView({block:"center"}); };
-    $("openLast").onclick = ()=>showResult(h.length-1);
-  }
+  const a = run.get(), h = hist.get(), sv = saved.get(), p = plan.get();
+  $("go").textContent = a ? `Weitermachen (Aussage ${firstOpen(a)+1} von ${Q.length})` : h.length ? "Test wiederholen" : "Test starten";
+  $("freshBox").hidden = !a;
+  $("intro").hidden = h.length > 0;
+  if (explainFor !== !!(a || h.length)){ explainFor = !!(a || h.length); $("explain").open = !explainFor; }   // Neue sehen die Erklärung offen
+  $("note").hidden = true; $("factInfo").hidden = true; document.querySelectorAll(".fact").forEach(f=>f.setAttribute("aria-expanded","false"));
   $("lastCard").hidden = !h.length;
-  const sv = saved.get(), p = plan.get(), pd = p.k ? (p.days[p.k]||[]) : [];
-  const done = pd.filter(Boolean).length;
-  if (sv || p.k){
-    const k = sv ? sv.k : p.k;
-    $("savedCard").style.setProperty("--pc", `var(${D[k].color})`);
-    $("savedCard").innerHTML = `<span class="eyebrow">Für Sie gemerkt</span>`
-      + (sv ? `<p class="big">„${esc(sv.t)}“</p>` : "")
-      + (p.k ? `<p>7-Tage-Übung zu <b>${D[p.k].name}</b>: ${done} von 7 Tagen ✓</p>` : "")
-      + `<div class="row">${sv?`<button class="linkish" data-tool="card">Andere Karte ziehen</button>`:""}${p.k?`<button class="linkish" data-tool="plan">Zur Übung</button>`:""}</div>`;
+  if (h.length){
+    const e = h[h.length-1], l = lead(e.s), m = e.s[l[0]];
+    $("lastCard").innerHTML = `<div class="mini">${radarSVG(e.s,{labels:false,mini:true,title:"Ihr letztes Profil"})}<div class="stack g6">
+      <span class="eyebrow">Ihr letztes Ergebnis</span>
+      <p>${l.length===5 ? `Alle fünf Antreiber lagen gleichauf (je ${m} Punkte).` : l.length===1 ? `<b>${quote(l[0])}</b> war am stärksten (${m} Punkte).` : `<b>${names(l)}</b> waren am stärksten (je ${m} Punkte).`}</p>
+      <p class="hint">${whenText(h,h.length-1)}${h.length>1?` · ${h.length} Tests gespeichert`:""}</p></div></div>
+      <div class="row" id="lastBox"><button class="btn ghost small" id="openLast">Ergebnis ansehen</button><button class="btn ghost small danger" id="delLast">Löschen</button></div>`;
+    $("openLast").onclick = ()=>go({v:"result", t:e.t});
+    $("delLast").onclick = ()=>ask($("lastBox"), "Diesen Test wirklich löschen?", "Ja, löschen", ()=>{ hist.set(hist.get().filter(x=>x.t!==e.t)); refreshStart(); });
   }
-  $("savedCard").hidden = !(sv || p.k);
+  const days = p.k ? p.days[p.k] || zero7() : zero7(), done = days.filter(Boolean).length, active = !!p.k && (p.on || done>0);
+  $("savedCard").hidden = !(sv || active);
+  if (sv || active){
+    $("savedCard").style.setProperty("--pc", col(sv ? sv.k : p.k));
+    $("savedCard").innerHTML = (sv ? `<span class="eyebrow calm">Ihr gemerkter Satz</span><p class="big">„${esc(sv.t)}“</p>${sv.c?`<p><span class="muted">Kleiner Schritt:</span> ${esc(sv.c)}</p>`:""}
+        <div class="row" id="satzBox"><button class="btn ghost small" data-tool="card">Andere Karte ziehen</button><button class="btn ghost small" id="satzWeg">Entfernen</button></div>` : "")
+      + (active ? `<span class="eyebrow calm">7-Tage-Übung gegen ${quote(p.k)}</span>
+        <p>${done===7 ? "Geschafft: sieben kleine Schritte! ✓" : p.last[p.k]===dayKey() ? `Für heute geschafft ✓ Morgen geht es mit Tag ${days.indexOf(0)+1} weiter.` : `<b>Tag ${days.indexOf(0)+1} von 7:</b> ${D[p.k].days[days.indexOf(0)]}`}</p>
+        <div class="row"><button class="btn ghost small" data-tool="plan" data-k="${p.k}">Zur Übung</button></div>` : "");
+    if (sv) $("satzWeg").onclick = ()=>{ saved.clear(); refreshStart(); };
+  }
 }
+$("fresh").onclick = ()=>{ const n = run.get().filter(Boolean).length;
+  ask($("freshBox"), `Neu anfangen? ${n===1?"Ihre Antwort geht":`Ihre ${n} Antworten gehen`} dann verloren.`, "Ja, neu anfangen", ()=>{ newTest(); go({v:"quiz"}); }); };
 
-/* ---- Kurz-Erklärung auf der Startseite: eine Beispiel-Aussage antippen, sehen, was daraus wird ---- */
+// Kurz erklärt: eine Beispiel-Aussage antippen, sehen, was daraus wird
 $("exScale").innerHTML = SCALE.map((t,i)=>`<button class="opt" data-v="${i+1}" aria-pressed="false"><span class="n">${i+1}</span>${t}</button>`).join("");
 $("exScale").addEventListener("click", e=>{
   const b = e.target.closest(".opt"); if(!b) return;
-  const v = +b.dataset.v;
   $("exScale").querySelectorAll(".opt").forEach(o=>o.setAttribute("aria-pressed", o===b));
-  const pts = v*10, pct = (pts-10)/40*100, lv = level(pts);
-  $("exStep2").innerHTML = `<p><span class="stepno">2</span>Diese Aussage gehört zu <b>„Sei perfekt!“</b>. Zehn solche Aussagen ergeben 10 bis 50 Punkte. Antworten Sie immer so, wären das <b>${pts} Punkte · ${lv}</b>.</p>
-    <div><div class="track"><div class="fill" style="width:${Math.max(pct,2)}%;background:var(--d-perfekt)"></div><span class="mark" style="left:${(STRONG-10)/40*100}%"></span></div>
+  const pts = +b.dataset.v*10;
+  $("exStep2").innerHTML = `<p><span class="stepno">2</span>Diese Aussage gehört zu <b>„Sei perfekt!“</b>. Zehn solche Aussagen ergeben 10 bis 50 Punkte. Antworten Sie immer so, wären das <b>${pts} Punkte, also ${level(pts)}</b>.</p>
+    <div><div class="track"><div class="fill" style="--pc:${col("perfekt")};width:${Math.max((pts-10)/40*100,2)}%"></div><span class="mark" style="left:${(STRONG-10)/40*100}%"></span></div>
     <div class="axis" aria-hidden="true"><span>10</span><span>38 = stark</span><span>50</span></div></div>`;
-  $("exStep2").hidden = false;
-  const demo = {perfekt:pts, stark:28, beeil:34, streng:22, recht:31};
-  $("exStep3").innerHTML = `<div class="mini">${radarSVG(demo,{labels:false,mini:true})}<p><span class="stepno">3</span>Am Ende sehen Sie alle fünf Antreiber auf einen Blick – mit Erklärung, Erlaubnis-Satz und Übung. Das war's schon.</p></div>`;
-  $("exStep3").hidden = false;
+  $("exStep3").innerHTML = `<div class="mini">${radarSVG({perfekt:pts, stark:28, beeil:34, streng:22, recht:31},{labels:false,mini:true,title:"Beispiel für ein Profil"})}<p><span class="stepno">3</span>Am Ende sehen Sie alle fünf Antreiber auf einen Blick. Dazu kommen eine Erklärung, ein Erlaubnis-Satz und eine kleine Übung. Das war’s schon.</p></div>
+    <div class="row"><button class="btn small" data-go>${esc($("go").textContent)}</button></div>`;
+  $("exStep2").hidden = $("exStep3").hidden = false;
 });
 
-/* ---- Fragen ---- */
-function show(id){ view=id; ["start","quiz","result","tools","legal","science"].forEach(s=>$(s).hidden = s!==id); window.scrollTo(0,0); }
+/* ================= FRAGEN ================= */
+let answers = null, idx = 0, timer = 0;
+const firstOpen = a => { const i = a.indexOf(0); return i<0 ? a.length-1 : i; };
+function newTest(){ run.clear(); answers = new Array(Q.length).fill(0); idx = 0; }
+function openTest(){   // läuft gerade ein Test, oder ist einer gespeichert?
+  if (answers) return true;
+  const a = run.get(); if (!a) return false;
+  answers = a; idx = firstOpen(a); return true;
+}
+$("scale").innerHTML = SCALE.map((t,i)=>`<button class="opt" data-v="${i+1}" aria-pressed="false"><span class="n">${i+1}</span>${t}</button>`).join("");
+const opts = Array.from($("scale").children);
 function cheer(i){
   return i<1 ? "Antworten Sie aus dem Bauch. Es gibt kein Richtig oder Falsch."
-    : i<10 ? "Gut so. Einfach weiter." : i<25 ? "Sie sind gut unterwegs." : i<35 ? "Halbzeit geschafft!"
-    : i<45 ? "Schon mehr als zwei Drittel." : i<49 ? "Fast fertig – nur noch wenige." : "Die letzte Aussage.";
+    : i<10 ? "Gut so. Einfach weiter." : i<25 ? "Sie sind gut unterwegs." : i<34 ? "Die Hälfte ist geschafft!"
+    : i<45 ? "Schon mehr als zwei Drittel." : i<49 ? "Fast fertig, nur noch wenige." : "Die letzte Aussage.";
 }
-function renderQ(){
-  const q = Q[idx];
+function renderQ(note){
+  const n = answers.filter(Boolean).length;
   $("count").textContent = `${idx+1} / ${Q.length}`;
-  $("bar").style.width = `${(idx/Q.length)*100}%`;
-  $("cheer").textContent = cheer(idx);
-  $("statement").textContent = q.t;
-  $("scale").innerHTML = SCALE.map((s,i)=>`<button class="opt" data-v="${i+1}" aria-pressed="${answers[idx]===i+1}"><span class="n">${i+1}</span>${s}</button>`).join("");
+  $("bar").style.width = `${n/Q.length*100}%`; $("barBox").setAttribute("aria-valuenow", n);
+  $("cheer").textContent = note || cheer(idx);
+  $("statement").textContent = Q[idx].t;
+  opts.forEach((o,i)=>o.setAttribute("aria-pressed", answers[idx]===i+1));
+  $("next").style.visibility = answers[idx] ? "visible" : "hidden";   // schon beantwortet (nach „Zurück“): einfach weiter
 }
-let busy = false;
 function answer(v){
-  if (busy) return; busy = true;
-  answers[idx] = v; store.set({answers,idx:Math.min(idx+1,Q.length)});
-  renderQ();
-  setTimeout(()=>{ busy=false; if (idx < Q.length-1){ idx++; renderQ(); } else { finish(); } }, 200);
+  answers[idx] = v; run.set({answers, idx:Math.min(idx+1, Q.length)});
+  opts.forEach((o,i)=>o.setAttribute("aria-pressed", v===i+1));
+  clearTimeout(timer); timer = setTimeout(nextQ, 220);   // kurz zeigen, was gewählt ist; ein zweiter Tipp korrigiert
 }
-function goBack(){ if(idx){ idx--; renderQ(); } else { show("start"); refreshStart(); } }
-$("scale").addEventListener("click", e=>{ const b=e.target.closest(".opt"); if(b) answer(+b.dataset.v); });
-document.addEventListener("keydown", e=>{ if(view!=="quiz") return; const n=+e.key; if(n>=1&&n<=5) answer(n); });
-$("back").onclick = goBack;
-
-function scores(){ const s={}; KEYS.forEach(k=>s[k]=0); Q.forEach((q,i)=>s[q.k]+=answers[i]); return s; }
-
+function nextQ(){
+  clearTimeout(timer); timer = 0;
+  if (idx < Q.length-1){ idx++; renderQ(); return; }
+  const open = answers.indexOf(0);
+  if (open >= 0){ idx = open; renderQ("Diese Aussage ist noch offen."); return; }
+  finish();
+}
+function prevQ(){ clearTimeout(timer); if (idx > 0){ idx--; renderQ(); } else back(); }
+$("scale").addEventListener("click", e=>{ const b = e.target.closest(".opt"); if(b) answer(+b.dataset.v); });
+$("back").onclick = prevQ; $("next").onclick = nextQ;
+document.addEventListener("keydown", e=>{
+  if (here.v!=="quiz" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const n = +e.key; if (n>=1 && n<=5) answer(n);
+});
 function finish(){
-  const s = scores(); store.set({answers,idx:Q.length,done:true});
-  const h = hist.get(); h.push({t:Date.now(), s}); while(h.length>12) h.shift(); hist.set(h);
-  showResult(h.length-1);
+  const h = hist.get(), t = Date.now();
+  h.push({t, s:scores(answers)}); while (h.length > MAX) h.shift();
+  hist.set(h); run.clear(); answers = null;
+  // Browser bitten, die Daten nicht aufzuräumen (Firefox würde dafür ein Fenster zeigen)
+  if (isWeb && navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(()=>{});
+  go({v:"result", t}, true);
 }
 
-/* ---- Ergebnis ---- */
-let cur = null, curPrev = null, curIdx = 0, mode = "radar";
-function showResult(i){
-  const h = hist.get(); if(!h[i]) return;
-  curIdx = i; cur = h[i].s; curPrev = i>0 ? h[i-1] : null;
-  const s = cur, sorted = sortByScore(s);
-  const top = sorted.filter(k=>s[k]>=STRONG), lead = top.length ? top : [sorted[0]];
-  $("resultWhen").textContent = i===h.length-1 ? "Ihr Ergebnis" : `Ergebnis vom ${fmtDate(h[i].t)}`;
-  $("headline").textContent = lead.length===1 ? `Ihr stärkster Antreiber: ${D[lead[0]].name}` : `Ihre stärksten Antreiber: ${lead.map(k=>D[k].name).join(" und ")}`;
-  $("summary").textContent = top.length
-    ? `Diese ${top.length===1?"innere Stimme ist":"inneren Stimmen sind"} bei Ihnen deutlich. Das ist eine Stärke. Unter Stress ist es ein Warnzeichen.`
-    : "Kein Antreiber ist bei Ihnen sehr stark. Am ehesten zeigt sich der oben genannte. Das spricht für viel innere Freiheit.";
+/* ================= ERGEBNIS ================= */
+let cur = null, curPrev = null, curIdx = 0, mode = "radar", sel = 0;
+function fillResult(t){
+  const h = hist.get(), i = h.findIndex(e=>e.t===t);
+  curIdx = i<0 ? h.length-1 : i; cur = h[curIdx].s; curPrev = curIdx>0 ? h[curIdx-1] : null;
+  const s = cur, order = sortByScore(s), v = verdict(s), l = lead(s), open = l.length<=2 ? l : [order[0]];
+  $("resultWhen").textContent = curIdx===h.length-1 ? "Ihr Ergebnis" : whenText(h,curIdx);
+  $("headline").textContent = v.head; $("summary").textContent = v.text;
   $("cmpRow").hidden = !curPrev; $("cmp").checked = false;
-  if (curPrev) $("cmpLabel").textContent = `Mit dem Test vom ${fmtDate(curPrev.t)} vergleichen`;
+  if (curPrev) $("cmpLabel").textContent = `Mit dem Test davor vergleichen (${whenText(h,curIdx-1)})`;
   drawProfile();
-  $("details").innerHTML = `<h2>Was bedeutet das?</h2>` + sorted.map((k,j)=>{
-    const d=D[k], strong=s[k]>=STRONG;
-    return `<details ${j===0?"open":""}><summary><span class="dot" style="background:var(${d.color})"></span><h3>${d.name}${strong?`<span class="pill">stark</span>`:""}</h3></summary>
+  $("details").innerHTML = `<h2>Was bedeutet das?</h2>` + order.map(k=>{
+    const d = D[k];
+    return `<details ${open.includes(k)?"open":""}><summary><span class="dot" style="--pc:${col(k)}"></span><span><h3>${d.name}${s[k]>=STRONG?`<span class="pill">stark</span>`:""}</h3><span class="hint">${s[k]} Punkte${s[k]>=STRONG?"":`, ${level(s[k])}`}</span></span></summary>
       <dl class="detail">
         <dt>Ihre Stärke</dt><dd>${d.strength}</dd>
         <dt>Die Kehrseite</dt><dd>${d.shadow}</dd>
         <dt>So zeigt er sich unter Stress</dt><dd>${d.stress}</dd>
         <dt>Erlaubnis-Satz für Sie</dt><dd class="permit">„${d.permit}“</dd>
         <dt>Kleine Übung</dt><dd>${d.tip}</dd>
-      </dl></details>`;
+      </dl>
+      <div class="row" style="margin-bottom:6px"><button class="btn ghost small" data-tool="card" data-k="${k}">Karte dazu</button><button class="btn ghost small" data-tool="plan" data-k="${k}">7-Tage-Übung dazu</button></div></details>`;
   }).join("");
-  $("planFromResult").dataset.k = sorted[0];
-  $("planFromResult").textContent = `7-Tage-Übung zu „${D[sorted[0]].name}“`;
-  drawHistory();
-  resetDelete();
-  show("result");
+  $("planFromResult").dataset.k = order[0];
+  $("planFromResult").textContent = `7-Tage-Übung gegen ${quote(order[0])}`;
+  drawHistory(h);
+  $("delAll").hidden = h.length < 2; $("copied").hidden = true;
 }
+const diff = (v,p) => v===p ? "gleich" : (v>p ? "+" : "−") + Math.abs(v-p);
 function drawProfile(){
-  const s = cur, prev = $("cmp").checked && curPrev ? curPrev.s : null;
+  const s = cur, prev = $("cmp").checked && curPrev ? curPrev.s : null, at = v => (v-10)/40*100;
   $("radarBox").hidden = mode!=="radar"; $("bars").hidden = mode!=="bars";
   $("viewRadar").setAttribute("aria-pressed", mode==="radar"); $("viewBars").setAttribute("aria-pressed", mode==="bars");
-  $("radar").innerHTML = radarSVG(s, {prev, interactive:true});
+  $("radar").innerHTML = radarSVG(s, {prev, interactive:true, title:"Ihr Profil als Fünfeck"});
   $("radarTip").textContent = "Tippen Sie auf einen Punkt.";
-  const markLeft = (STRONG-10)/40*100;
-  $("bars").innerHTML = sortByScore(s).map(k=>{
-    const pct = (s[k]-10)/40*100, d = prev ? s[k]-prev[k] : null;
-    const ghost = prev ? `<span class="mark" style="left:${(prev[k]-10)/40*100}%;background:var(--fg);opacity:.45;width:3px;border-radius:2px" title="Letztes Mal: ${prev[k]} P"></span>` : "";
-    return `<div><div class="bar-head"><b>${D[k].name}</b><span class="score">${s[k]} P · ${level(s[k])}${d!==null?`<span class="delta">${d>0?"+":""}${d===0?"±0":d}</span>`:""}</span></div>
-      <div class="track"><div class="fill" style="width:${Math.max(pct,2)}%;background:var(${D[k].color})"></div><span class="mark" style="left:${markLeft}%"></span>${ghost}</div></div>`;
-  }).join("");
-  $("legend").textContent = (mode==="radar"
-    ? "Je weiter außen ein Punkt liegt, desto stärker der Antreiber (10 bis 50 Punkte). Die gestrichelte Linie zeigt 38 Punkte: ab hier gilt ein Antreiber als stark."
-    : "Punkte je Antreiber: 10 bis 50. Ab 38 Punkten (Strich) gilt ein Antreiber als stark.")
-    + (prev ? (mode==="radar" ? " Die gepunktete Linie zeigt das letzte Mal." : " Der dunkle Strich und die Zahl in Klammern zeigen das letzte Mal.") : "");
+  $("bars").innerHTML = sortByScore(s).map(k=>`<div style="--pc:${col(k)}"><div class="bar-head"><b><span class="dot"></span> ${D[k].name}</b><span class="score">${s[k]} Punkte, ${level(s[k])}</span></div>
+      <div class="track"><div class="fill" style="width:${Math.max(at(s[k]),2)}%"></div><span class="mark" style="left:${at(STRONG)}%"></span>${prev?`<span class="mark before" style="left:${at(prev[k])}%"></span>`:""}</div>
+      ${prev?`<p class="hint" style="margin-top:6px">Test davor: ${prev[k]} Punkte (${diff(s[k],prev[k])})</p>`:""}</div>`).join("");
+  $("legend").textContent = mode==="radar"
+    ? "Je weiter außen ein Punkt liegt, desto stärker ist der Antreiber (10 bis 50 Punkte). Die gestrichelte Linie zeigt 38 Punkte: Ab hier gilt er als stark." + (prev ? " Die gepunktete Linie zeigt den Test davor." : "")
+    : "Die Skala geht von 10 bis 50 Punkten. Der dünne Strich zeigt 38 Punkte: Ab hier gilt ein Antreiber als stark." + (prev ? " Der dicke Strich zeigt den Test davor." : "");
 }
 $("viewRadar").onclick = ()=>{ mode="radar"; drawProfile(); };
 $("viewBars").onclick = ()=>{ mode="bars"; drawProfile(); };
 $("cmp").onchange = drawProfile;
-function pointInfo(el){
-  const k = el.dataset.k, v = cur[k], p = $("cmp").checked && curPrev ? curPrev.s[k] : null;
-  $("radarTip").innerHTML = `<b>${D[k].name}</b> · ${v} Punkte · ${level(v)}` + (p!==null ? ` <span class="muted">(letztes Mal ${p})</span>` : "");
+function pointInfo(g){
+  const k = g.dataset.k, p = $("cmp").checked && curPrev ? curPrev.s[k] : null;
+  $("radarTip").innerHTML = `<b>${D[k].name}</b> ${cur[k]} Punkte, ${level(cur[k])}` + (p!==null ? `<br><span class="muted">Test davor: ${p} Punkte (${diff(cur[k],p)})</span>` : "");
 }
-$("radar").addEventListener("click", e=>{ const g=e.target.closest(".pt"); if(g) pointInfo(g); });
-$("radar").addEventListener("keydown", e=>{ const g=e.target.closest(".pt"); if(g && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); pointInfo(g); } });
+$("radar").addEventListener("click", e=>{ const g = e.target.closest(".pt"); if(g) pointInfo(g); });
+$("radar").addEventListener("keydown", e=>{ const g = e.target.closest(".pt"); if(g && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); pointInfo(g); } });
 
-function drawHistory(){
-  const h = hist.get();
-  $("histCard").hidden = h.length < 2;
-  if (h.length < 2) return;
-  const x = v => (v-10)/40*100;
-  $("strips").innerHTML = KEYS.map(k=>`<div><div class="bar-head"><b style="font-size:15px">${D[k].name}</b><span class="score">${h.map(e=>e.s[k]).join(" → ")}</span></div>
-    <div class="strip"><span class="ln"></span><span class="th" style="left:${x(STRONG)}%"></span>${h.map((e,j)=>`<span class="dt" title="${fmtDate(e.t)}: ${e.s[k]} P" style="left:${x(e.s[k])}%;background:var(${D[k].color});opacity:${j===curIdx?1:.3};z-index:${j===curIdx?2:1}"></span>`).join("")}</div></div>`).join("");
-  $("histList").innerHTML = h.map((e,j)=>({e,j})).reverse().map(({e,j})=>{ const t=sortByScore(e.s)[0];
-    return `<button data-i="${j}" aria-current="${j===curIdx}"><span><b>${D[t].name}</b> <span class="muted">${e.s[t]} P</span></span><span class="when">${fmtDate(e.t)}</span></button>`; }).join("");
+// Verlauf: fünf kleine Linien, eine gemeinsame Auswahl (antippen oder ‹ ›)
+function drawHistory(h){
+  $("histCard").hidden = h.length < 2; if (h.length < 2) return;
+  const n = h.length, x = j => (j/(n-1)*100).toFixed(2), y = v => ((50-v)/40*100).toFixed(2);
+  $("lines").innerHTML = KEYS.map(k=>`<div style="--pc:${col(k)}"><div class="bar-head"><b><span class="dot"></span> ${D[k].name}</b><span class="score" data-v="${k}"></span></div>
+    <div class="lc" role="img" aria-label="${D[k].name} im Verlauf: ${h.map(e=>e.s[k]).join(", ")} Punkte">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${[50,10].map(v=>`<line x1="0" x2="100" y1="${y(v)}" y2="${y(v)}"/>`).join("")}<line class="th" x1="0" x2="100" y1="${y(STRONG)}" y2="${y(STRONG)}"/>
+        <polyline points="${h.map((e,j)=>x(j)+","+y(e.s[k])).join(" ")}"/></svg>
+      ${[50,STRONG,10].map(v=>`<span class="yl" style="top:${y(v)}%">${v}</span>`).join("")}<span class="cur"></span>
+      ${h.map((e,j)=>`<span class="p" data-j="${j}" style="left:${x(j)}%;top:${y(e.s[k])}%"></span>`).join("")}
+    </div></div>`).join("");
+  $("hAxis").innerHTML = `<span>${fmtDate(h[0].t)}</span><span>${fmtDate(h[n-1].t)}</span>`;
+  $("nums").innerHTML = h.map((e,j)=>`<li><b>${whenText(h,j)}</b><br>${KEYS.map(k=>`${D[k].name}&nbsp;${e.s[k]}`).join(" · ")}</li>`).reverse().join("");
+  $("histList").innerHTML = h.map((e,j)=>{ const l = lead(e.s);
+    return `<button data-t="${e.t}" aria-current="${j===curIdx}"><span><b>${l.length<3 ? names(l) : `${l.length} Antreiber gleichauf`}</b> <span class="muted">${e.s[l[0]]} Punkte</span></span><span class="when">${whenText(h,j)}</span></button>`; }).reverse().join("");
+  $("histMax").hidden = n < MAX; $("histTests").open = n < 5;
+  drawSel(h, curIdx);
 }
-$("histList").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b) showResult(+b.dataset.i); });
+function drawSel(h, j){
+  sel = j;
+  $("lines").querySelectorAll(".cur").forEach(c=>c.style.left = `${j/(h.length-1)*100}%`);
+  $("lines").querySelectorAll(".p").forEach(p=>p.classList.toggle("on", +p.dataset.j===j));
+  $("lines").querySelectorAll("[data-v]").forEach(v=>v.textContent = `${h[j].s[v.dataset.v]} Punkte`);
+  $("hWhen").innerHTML = `<b>${whenText(h,j)}</b><br><span class="hint">Test ${j+1} von ${h.length}</span>`;
+  $("hPrev").disabled = j===0; $("hNext").disabled = j===h.length-1;
+}
+$("hPrev").onclick = ()=>drawSel(hist.get(), Math.max(0, sel-1));
+$("hNext").onclick = ()=>{ const h = hist.get(); drawSel(h, Math.min(h.length-1, sel+1)); };
+$("lines").addEventListener("click", e=>{ const c = e.target.closest(".lc"); if(!c) return;
+  const r = c.getBoundingClientRect(), h = hist.get(); drawSel(h, Math.min(h.length-1, Math.max(0, Math.round((e.clientX-r.left)/r.width*(h.length-1))))); });
+$("histList").addEventListener("click", e=>{ const b = e.target.closest("button"); if(b) go({v:"result", t:+b.dataset.t}, true); });
 
-/* ---- Ergebnisse löschen (mit Rückfrage direkt an Ort und Stelle) ---- */
-function askDelete(all){
-  $("delBox").innerHTML = `<span>${all ? "Wirklich alle Tests löschen?" : "Diesen Test wirklich löschen?"}</span>
-    <button class="btn small danger" style="background:transparent;border:1px solid currentColor" id="delYes">Ja, löschen</button><button class="btn ghost small" id="delNo">Nein</button>`;
-  $("delYes").onclick = ()=>doDelete(all); $("delNo").onclick = resetDelete;
-}
-function resetDelete(){
-  const h = hist.get();
-  $("delBox").innerHTML = `<button class="btn ghost small danger" id="delOne">Diesen Test löschen</button><button class="btn ghost small danger" id="delAll" ${h.length>1?"":"hidden"}>Alle Tests löschen</button>`;
-  $("delOne").onclick = ()=>askDelete(false); $("delAll").onclick = ()=>askDelete(true);
-}
-function doDelete(all){
-  let h = hist.get();
-  if (all) h = []; else h.splice(curIdx, 1);
-  hist.set(h);
-  if (all || curIdx >= h.length) store.clear();   // laufender/letzter Test gehört dazu
-  if (h.length) showResult(Math.min(curIdx, h.length-1)); else { cur = null; show("start"); refreshStart(); }
+// Löschen: angefangene Tests bleiben davon unberührt
+function afterDelete(){ const h = hist.get(); if (h.length) go({v:"result", t:h[Math.min(curIdx, h.length-1)].t}, true); else { cur = null; go({v:"start"}, true); } }
+$("delOne").onclick = ()=>ask($("delBox"), "Diesen Test wirklich löschen?", "Ja, löschen", ()=>{ const h = hist.get(); h.splice(curIdx,1); hist.set(h); afterDelete(); });
+$("delAll").onclick = ()=>ask($("delBox"), "Wirklich alle Tests löschen?", "Ja, alle löschen", ()=>{ hist.clear(); afterDelete(); });
+function wipe(){
+  let keys = []; try{ keys = Object.keys(localStorage); }catch(e){}
+  keys.concat(Object.keys(mem)).filter(k=>k.startsWith("antreiber-")).forEach(k=>raw.set(k,null));
+  answers = null; cur = null; card = null; cardFilter = null; planK = null; resetNow();
+  go({v:"start"}, true);
+  $("note").textContent = "Alle Ihre Daten sind gelöscht."; $("note").hidden = false;
 }
 
-function resultText(){
-  const s=cur;
-  return "Mein Antreiber-Profil\n" + sortByScore(s).map(k=>`${D[k].name}: ${s[k]} Punkte (${level(s[k])})`).join("\n");
+/* ================= TEILEN, RÜCKMELDUNG ================= */
+async function shareText(title, txt, msg){
+  txt = txt.replace(/\u00a0/g," ");
+  const say = t => { msg.textContent = t; msg.hidden = false; };
+  try{
+    if (Share){ await Share.share({title, text:txt, dialogTitle:title}); return; }
+    if (navigator.share){ await navigator.share({title, text:txt}); return; }
+  }catch(e){ if (/cancel|abort/i.test(String(e && (e.name + " " + e.message)))) return; }   // abgebrochen: nichts weiter tun
+  try{ await navigator.clipboard.writeText(txt); say("Der Text ist kopiert. Sie können ihn jetzt einfügen, zum Beispiel in eine Nachricht."); }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+    let ok = false; try{ ok = document.execCommand("copy"); }catch(_){} ta.remove();
+    say(ok ? "Der Text ist kopiert. Sie können ihn jetzt einfügen, zum Beispiel in eine Nachricht." : "Teilen hat hier leider nicht geklappt.");
+  }
 }
-$("share").onclick = async ()=>{
-  const text = resultText();
-  if (Share){ try{ await Share.share({title:"Mein Antreiber-Profil", text, dialogTitle:"Ergebnis teilen"}); return; }catch(e){ if(String(e&&e.message).match(/cancel/i)) return; } }
-  try{ await navigator.clipboard.writeText(text); }catch(e){
-    const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");}catch(_){} ta.remove(); }
-  $("copied").hidden=false; setTimeout(()=>$("copied").hidden=true,2500);
-};
-$("go").onclick = ()=>{ answers=new Array(Q.length).fill(0); idx=0; store.clear(); show("quiz"); renderQ(); };
-$("again").onclick = ()=>{ show("start"); refreshStart(); };
-$("resume").onclick = ()=>{ const s=store.get(); answers=s.answers; idx=Math.min(s.idx,Q.length-1); show("quiz"); renderQ(); };
+$("share").onclick = ()=>{ const h = hist.get();
+  shareText("Mein Antreiber-Profil", `Mein Antreiber-Profil (${fmtDate(h[curIdx].t)})\n${sortByScore(cur).map(k=>`${quote(k)}: ${cur[k]} Punkte (${level(cur[k])})`).join("\n")}\n\nSelbsttest zum Nachdenken, keine Diagnose.\nSelbst ausprobieren: ${WEB}`, $("copied")); };
+let appName = "";
+const verText = () => `${platform==="android"?"Android-App":platform==="ios"?"iPhone-App":"Web-Fassung"}${appName?" "+appName:""}, Inhalt ${String(RUNNING).slice(0,6)}`;
+function setMail(){
+  const body = `Was gefällt Ihnen?\r\n\r\n\r\nWas war unklar oder hat nicht funktioniert?\r\n\r\n\r\nWas fehlt Ihnen?\r\n\r\n\r\n--\r\nVersion: ${verText()}`;
+  document.querySelectorAll("[data-mail]").forEach(a=>a.href = `mailto:${MAIL}?subject=${encodeURIComponent("Rückmeldung zur App Antreiber")}&body=${encodeURIComponent(body)}`);
+}
 
-/* ---- Werkzeuge ---- */
-function openTools(tab, k){
-  if (view!=="tools") prevView = view;
-  if (tab==="plan" && k){ const p = plan.get(); p.k = k; plan.set(p); }
-  show("tools"); selectTab(tab||"now");
-}
-function closeTools(){ if (prevView==="result" && cur) show("result"); else { show("start"); refreshStart(); } }
-$("toolsBack").onclick = closeTools;
-document.addEventListener("click", e=>{ if (e.target.closest("[data-legal]")){ prevView = view; show("legal"); } });
-document.addEventListener("click", e=>{ if (e.target.closest("[data-home]")){ show("start"); refreshStart(); } });   // von überall zurück zum Start, Fortschritt bleibt gespeichert
-$("legalBack").onclick = closeTools;
-document.addEventListener("click", e=>{ if (e.target.closest("[data-science]")){ prevView = view; show("science"); } });
-$("scienceBack").onclick = closeTools;
-$("go2").onclick = ()=>$("go").click();
-document.addEventListener("click", e=>{ const b = e.target.closest("[data-tool]"); if(b) openTools(b.dataset.tool, b.dataset.k); });
+/* ================= WERKZEUGE ================= */
 const TABS = ["now","card","plan"];
 function selectTab(t){
+  if (!TABS.includes(t)) t = "now";
   TABS.forEach(x=>{ $("tab-"+x).setAttribute("aria-selected", x===t); $("tab-"+x).tabIndex = x===t?0:-1; $("p-"+x).hidden = x!==t; });
   if (t==="now") drawNow(); if (t==="card") drawCard(false); if (t==="plan") drawPlan();
 }
+function switchTab(t){ selectTab(t); here = mix(here,{tab:t}); if (!isNative) try{ history.replaceState(here,""); }catch(e){} }
 TABS.forEach((t,i)=>{
-  $("tab-"+t).onclick = ()=>selectTab(t);
-  $("tab-"+t).onkeydown = e=>{ const d = e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0; if(d){ const n=TABS[(i+d+3)%3]; selectTab(n); $("tab-"+n).focus(); } };
+  $("tab-"+t).onclick = ()=>switchTab(t);
+  $("tab-"+t).onkeydown = e=>{ const d = e.key==="ArrowRight"?1:e.key==="ArrowLeft"?-1:0; if(d){ const n = TABS[(i+d+3)%3]; switchTab(n); $("tab-"+n).focus(); } };
 });
 
-// 1) Gerade jetzt: Stress-Zeichen antippen → welcher Antreiber spricht?
+// 1) Gerade jetzt: Stress-Zeichen antippen → welche innere Stimme ist laut?
 const SIGNS = []; [0,1].forEach(j=>KEYS.forEach(k=>SIGNS.push({k,t:D[k].signs[j]})));
 const picked = new Set();
 $("togs").innerHTML = SIGNS.map((x,i)=>`<button class="tog" data-i="${i}" aria-pressed="false"><span class="box" aria-hidden="true"></span>${x.t}</button>`).join("");
@@ -835,183 +1152,227 @@ $("togs").addEventListener("click", e=>{
   b.setAttribute("aria-pressed", on); b.querySelector(".box").textContent = on ? "✓" : "";
   drawNow();
 });
+function resetNow(){ picked.clear(); $("togs").querySelectorAll(".tog").forEach(b=>{ b.setAttribute("aria-pressed","false"); b.querySelector(".box").textContent = ""; }); drawNow(); }
 function drawNow(){
+  if (!picked.size){ $("nowOut").innerHTML = `<p class="muted">Noch nichts gewählt. Sobald Sie etwas antippen, sehen Sie hier, welche innere Stimme gerade laut ist und was jetzt helfen kann.</p>`; return; }
   const c = {}; KEYS.forEach(k=>c[k]=0); picked.forEach(i=>c[SIGNS[i].k]++);
-  if (!picked.size){ $("nowOut").innerHTML = `<p class="muted">Noch nichts gewählt. Sobald Sie etwas antippen, sehen Sie hier, welche innere Stimme gerade laut ist – und was jetzt hilft.</p>`; return; }
-  const prof = lastProfile();
-  const order = [...KEYS].sort((a,b)=> c[b]-c[a] || (prof ? prof[b]-prof[a] : 0));
-  const k = order[0], d = D[k];
-  $("nowOut").innerHTML = `<span class="eyebrow">Gerade laut</span><h3>${d.name}</h3>
-    <div class="stack" style="gap:6px">${KEYS.filter(x=>c[x]).sort((a,b)=>c[b]-c[a]).map(x=>`<div class="mbar"><span>${D[x].name}</span><span class="t"><i style="width:${c[x]*50}%;background:var(${D[x].color})"></i></span><span class="n">${c[x]}</span></div>`).join("")}</div>
-    <p><b>Für die nächste Minute:</b> ${d.now}</p>
-    <p class="permit" style="font-size:19px">„${d.permit}“</p>
-    <div class="row"><button class="btn ghost small" id="nowReset">Alles abwählen</button><button class="btn ghost small" data-tool="card" data-pick="${k}">Passende Karte ziehen</button></div>`;
-  $("nowReset").onclick = ()=>{ picked.clear(); $("togs").querySelectorAll(".tog").forEach(b=>{ b.setAttribute("aria-pressed","false"); b.querySelector(".box").textContent=""; }); drawNow(); };
-  $("nowOut").querySelector("[data-pick]").addEventListener("click", ()=>{ cardFor = k; });
+  const l = lead(c), few = l.length<=2, k = pick(l);
+  $("nowOut").innerHTML = `<span class="eyebrow">Gerade laut</span><h3>${few ? names(l) : "Mehrere Stimmen gleichzeitig"}</h3>
+    <div class="stack g6">${KEYS.filter(x=>c[x]).sort((a,b)=>c[b]-c[a]).map(x=>`<div class="mbar"><span>${D[x].name}</span><span class="t"><i style="--pc:${col(x)};width:${c[x]*50}%"></i></span><span class="num">${c[x]}</span></div>`).join("")}</div>
+    ${few ? l.map(x=>`<p><b>Für die nächste Minute${l.length>1?` gegen ${quote(x)}`:""}:</b> ${D[x].now}</p>`).join("")
+          : `<p><b>Für die nächste Minute:</b> Da ist gerade viel los. Atmen Sie dreimal langsam aus. Fragen Sie sich dann: Was ist jetzt wirklich wichtig?</p>`}
+    ${l.length===1 ? `<p class="permit" style="font-size:19px">„${D[k].permit}“</p>` : ""}
+    <div class="row"><button class="btn small" data-tool="card" data-k="${k}">Passende Karte ziehen</button><button class="btn ghost small" id="nowReset">Alles abwählen</button></div>`;
+  $("nowReset").onclick = ()=>{ resetNow(); $("togs").querySelector(".tog").focus({preventScroll:true}); };
 }
 
-// 2) Erlaubnis-Karte: wird jedes Mal neu zusammengestellt aus Anlass („Wenn …,“), Erlaubnis („… darf ich …“) und
-//    kleinem Schritt. Vier Bauformen, fast 2.000 Möglichkeiten. Schon gezeigte Karten merkt sich die App und meidet sie.
+// 2) Erlaubnis-Karte: wird jedes Mal neu zusammengestellt, in vier Bauformen (siehe deck). Schon gezeigte Karten merkt sich
+//    die App und bringt sie erst wieder, wenn alle Karten zu diesem Antreiber durch sind.
 //    Ohne Auswahl kommen Karten zu den stärkeren Antreibern öfter. Mit Auswahl nur Karten zu diesem Antreiber.
-const seen = mkStore("antreiber-karten2", []);   // Kennungen schon gezeigter Karten (höchstens 600)
+const decks = {};
 const capB = b => b.replace(/^(\S+) ich\b/, "Ich $1");   // „darf ich …“ → „Ich darf …“
-const pick = arr => arr[Math.floor(Math.random()*arr.length)];
-function buildCard(k){
-  const {a, b, c} = D[k].cards, form = pick([0,0,0,1,1,1,2,2,3,3]);
-  const ia = Math.floor(Math.random()*a.length), ib = Math.floor(Math.random()*b.length), ic = Math.floor(Math.random()*c.length);
-  const t = form===0 ? `${a[ia]} ${b[ib]} ${c[ic]}` : form===1 ? `${capB(b[ib])} ${c[ic]}` : form===2 ? capB(b[ib]) : `${a[ia]} ${b[ib]}`;
-  return {k, t, id:`${k}:${form}:${form===1||form===2?"-":ia}:${ib}:${form===0||form===1?ic:"-"}`};
+function deck(k){
+  if (decks[k]) return decks[k];
+  const {a,b,c} = D[k].cards, alone = t => t[0]!=="*", tx = t => t.replace(/^\*/,""), out = [[],[],[],[]], pairs = new Set();
+  a.forEach(([w,bs,cs],i)=>bs.forEach(x=>{
+    out[3].push({k, b:x, id:`${k}3.${i}.${x}`, t:`${w} ${tx(b[x])}`, c:""});                                   // Anlass + Erlaubnis
+    cs.forEach(y=>{
+      out[0].push({k, b:x, id:`${k}0.${i}.${x}.${y}`, t:`${w} ${tx(b[x])}`, c:tx(c[y])});                      // Anlass + Erlaubnis + Schritt
+      if (alone(b[x]) && alone(c[y])) pairs.add(x+"."+y);
+    });
+  }));
+  pairs.forEach(p=>{ const [x,y] = p.split(".").map(Number); out[1].push({k, b:x, id:`${k}1.${p}`, t:capB(b[x]), c:c[y]}); });   // Erlaubnis + Schritt
+  b.forEach((t,x)=>{ if (alone(t)) out[2].push({k, b:x, id:`${k}2.${x}`, t:capB(t), c:""}); });                                  // nur Erlaubnis
+  return decks[k] = out;
 }
-const CARD_COUNT = KEYS.reduce((n,k)=>{ const {a,b,c}=D[k].cards; return n + a.length*b.length*c.length + b.length*c.length + b.length + a.length*b.length; }, 0);
-let card = null, cardFor = null, cardFilter = null;
+const cardCount = () => KEYS.reduce((n,k)=>n + deck(k).reduce((m,f)=>m+f.length,0), 0);
+let card = null, cardFilter = null;
+function newCard(k){
+  const all = deck(k), any = fs => fs.some(f=>f.length);
+  let done = seen.get(); const was = new Set(done);
+  let left = all.map(f=>f.filter(x=>!was.has(x.id)));
+  if (!any(left)){ done = done.filter(id=>!id.startsWith(k)); left = all; }                          // alle gesehen: von vorne
+  const other = left.map(f=>f.filter(x=>!(card && card.k===k && card.b===x.b))), forms = any(other) ? other : left;   // nicht zweimal dieselbe Erlaubnis hintereinander
+  let i = pick([0,0,0,1,1,1,2,2,3,3]); while (!forms[i].length) i = (i+1)%4;
+  const c = pick(forms[i]); done.push(c.id); seen.set(done);
+  return c;
+}
+function anyDriver(){   // zufällig, stärkere Antreiber öfter
+  const prof = lastProfile(), w = KEYS.map(x=>prof ? Math.max(1, prof[x]-20) : 1);
+  let r = Math.random()*w.reduce((x,y)=>x+y,0), j = 0; while (j < KEYS.length-1 && (r -= w[j]) > 0) j++; return KEYS[j];
+}
+const isKept = () => { const s = saved.get(); return !!(s && card && s.t===card.t && s.c===card.c); };
 function drawCard(fresh){
-  if (!card || fresh || cardFor){
-    const prof = lastProfile(), want = cardFor || cardFilter;
-    // Antreiber wählen: vorgegeben, oder zufällig – stärkere öfter
-    let k = want;
-    if (!k){ const w = KEYS.map(x=> prof ? Math.max(1, prof[x]-20) : 1); let r = Math.random()*w.reduce((x,y)=>x+y,0), j = 0; while (j < KEYS.length-1 && (r -= w[j]) > 0) j++; k = KEYS[j]; }
-    let done = seen.get(), next = null;
-    for (let i=0; i<30 && !next; i++){ const c = buildCard(k); if (!done.includes(c.id) && !(card && c.t===card.t)) next = c; }
-    if (!next){ done = []; next = buildCard(k); }   // sehr unwahrscheinlich: alles schon gesehen → von vorne
-    card = next; cardFor = null;
-    done.push(card.id); while (done.length > 600) done.shift(); seen.set(done);
-  }
-  const d = D[card.k], el = $("pcard");
-  el.style.setProperty("--pc", `var(${d.color})`);
-  el.innerHTML = `<span class="eyebrow" style="color:var(--muted)">Erlaubnis gegen „${d.name}“</span><p class="big${card.t.length>80?" long":""}">„${esc(card.t)}“</p>`;
+  if (!card || fresh){ card = newCard(cardFilter || anyDriver()); $("cardMsg").hidden = true; }
+  const el = $("pcard"), prof = lastProfile();
+  el.style.setProperty("--pc", col(card.k));
+  el.innerHTML = `<span class="eyebrow calm">Erlaubnis gegen ${quote(card.k)}</span><p class="big">„${card.t}“</p>${card.c?`<p><span class="muted">Kleiner Schritt:</span><br>${card.c}</p>`:""}`;
   el.classList.remove("fresh"); if (fresh){ void el.offsetWidth; el.classList.add("fresh"); }
-  const sv = saved.get();
-  $("keep").textContent = sv && sv.t===card.t ? "Gemerkt ✓" : "Als meinen Satz merken";
-  $("cardPills").innerHTML = `<button data-k="" aria-pressed="${!cardFilter}">Alle</button>` + KEYS.map(x=>`<button data-k="${x}" aria-pressed="${x===cardFilter}"><span class="dot" style="background:var(${D[x].color})"></span>${D[x].name}</button>`).join("");
-  $("cardHint").textContent = `Jede Karte wird neu zusammengestellt – aus fast ${Math.floor(CARD_COUNT/100)*100} Möglichkeiten. `
-    + (cardFilter ? "" : lastProfile() ? "Karten zu Ihren stärkeren Antreibern kommen öfter." : "Nach dem Test kommen Karten zu Ihren stärkeren Antreibern öfter.");
+  $("keep").textContent = isKept() ? "Gemerkt ✓" : "Als meinen Satz merken"; $("keep").setAttribute("aria-pressed", isKept());
+  $("cardPills").innerHTML = `<button data-k="" aria-pressed="${!cardFilter}">Alle</button>` + KEYS.map(x=>`<button data-k="${x}" aria-pressed="${x===cardFilter}"><span class="dot" style="--pc:${col(x)}"></span>${D[x].name}</button>`).join("");
+  $("cardHint").textContent = `Jede Karte wird neu zusammengestellt, aus über ${(Math.floor(cardCount()/100)*100).toLocaleString("de-AT")} Möglichkeiten.`
+    + (cardFilter ? "" : prof ? " Karten zu Ihren stärkeren Antreibern kommen öfter." : " Nach dem Test kommen Karten zu Ihren stärkeren Antreibern öfter.");
 }
-$("cardPills").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; cardFilter = b.dataset.k || null; drawCard(true); });
+$("cardPills").addEventListener("click", e=>{ const b = e.target.closest("button"); if(!b) return; cardFilter = b.dataset.k || null; drawCard(true); $("cardPills").querySelector(`[data-k="${b.dataset.k}"]`).focus({preventScroll:true}); });
 $("draw").onclick = ()=>drawCard(true);
-$("keep").onclick = ()=>{ saved.set(card); drawCard(false); $("cardHint").textContent = "Der Satz steht jetzt auf Ihrer Startseite."; };
+$("keep").onclick = ()=>{ const was = isKept(); if (was) saved.clear(); else saved.set({k:card.k, t:card.t, c:card.c});
+  drawCard(false); $("cardMsg").textContent = was ? "Der Satz ist nicht mehr gemerkt." : "Der Satz steht jetzt auf Ihrer Startseite."; $("cardMsg").hidden = false; };
+$("shareCard").onclick = ()=>shareText("Erlaubnis-Karte", `„${card.t}“${card.c?`\nKleiner Schritt: ${card.c}`:""}\n\nErlaubnis-Karte aus dem Antreiber-Selbsttest:\n${WEB}#karte`, $("cardMsg"));
 
-// 3) 7-Tage-Übung
+// 3) 7-Tage-Übung: jeden Tag ein anderer kleiner Schritt. Gespeichert wird erst, wenn jemand startet oder etwas abhakt.
+let planK = null;
+function setDay(i, v, today){
+  const p = plan.get(), a = (p.days[planK] || zero7()).slice(); a[i] = v;
+  p.k = planK; p.on = true; p.days[planK] = a;
+  if (today) p.last[planK] = dayKey(); else if (!v) delete p.last[planK];
+  plan.set(p); drawPlan();
+}
+function resetPlan(){ const p = plan.get(); delete p.days[planK]; delete p.last[planK]; if (p.k===planK) p.on = false; plan.set(p); drawPlan(); }
 function drawPlan(){
-  const p = plan.get();
-  if (!p.k){ const prof = lastProfile(); p.k = prof ? sortByScore(prof)[0] : KEYS[0]; plan.set(p); }
-  const k = p.k, d = D[k], days = (p.days[k] || [0,0,0,0,0,0,0]), done = days.filter(Boolean).length;
-  $("planPills").innerHTML = KEYS.map(x=>`<button data-k="${x}" aria-pressed="${x===k}"><span class="dot" style="background:var(${D[x].color})"></span>${D[x].name}</button>`).join("");
-  const msg = done===7 ? "Geschafft – sieben Tage! Spüren Sie kurz nach: Was ist leichter geworden?"
-    : done>=4 ? "Mehr als die Hälfte. Schön dranbleiben – ohne Druck." : done ? "Ein guter Anfang." : "Tippen Sie auf einen Tag, wenn Sie die Übung gemacht haben.";
-  const card = $("planCard"); card.style.setProperty("--pc", `var(${d.color})`);
-  card.innerHTML = `<span class="eyebrow" style="color:var(--muted)">Ihre Übung gegen „${d.name}“</span>
-    <p class="big">${d.tip}</p>
-    <div class="days" role="group" aria-label="Tage">${days.map((v,i)=>`<button class="day" data-i="${i}" aria-pressed="${!!v}" aria-label="Tag ${i+1}${v?", erledigt":""}">${v?"✓":i+1}</button>`).join("")}</div>
-    <div class="progress"><i style="width:${done/7*100}%"></i></div>
-    <p><b>${done} von 7 Tagen.</b> ${msg}</p>
-    <p class="hint">Auch ein Tag Pause ist in Ordnung. Das hier ist keine Prüfung.</p>
-    ${done?`<div><button class="btn ghost small" id="planReset">Von vorne beginnen</button></div>`:""}`;
-  const pr = $("planReset"); if (pr) pr.onclick = ()=>{ const q = plan.get(); q.days[k] = [0,0,0,0,0,0,0]; plan.set(q); drawPlan(); };
+  const p = plan.get(), prof = lastProfile();
+  if (!planK) planK = p.k || (prof ? sortByScore(prof)[0] : KEYS[0]);
+  const k = planK, d = D[k], days = p.days[k] || zero7(), done = days.filter(Boolean).length, n = days.indexOf(0);
+  const active = done>0 || (p.on && p.k===k), today = p.last[k]===dayKey(), box = $("planCard");
+  $("planPills").innerHTML = KEYS.map(x=>`<button data-k="${x}" aria-pressed="${x===k}"><span class="dot" style="--pc:${col(x)}"></span>${D[x].name}</button>`).join("");
+  box.style.setProperty("--pc", col(k));
+  box.innerHTML = done===7
+    ? `<span class="eyebrow calm">Geschafft</span><p class="big">Sieben kleine Schritte gegen ${quote(k)}!</p><p>Spüren Sie kurz nach: Was ist leichter geworden? Wenn Sie mögen, wählen Sie oben einen anderen Antreiber.</p>`
+    : active && today ? `<span class="eyebrow calm">Für heute geschafft ✓</span><p class="big">Morgen geht es mit Tag ${n+1} weiter.</p><p>${d.days[n]}</p>`
+    : `<span class="eyebrow calm">Tag ${n+1} von 7 gegen ${quote(k)}</span><p class="big">${d.days[n]}</p>
+       <div class="row"><button class="btn" id="planGo">${active ? "Heute geschafft" : "Übung starten"}</button></div>`;
+  box.innerHTML += `<div class="progress"><i style="width:${done/7*100}%"></i></div><p class="hint">${active ? `${done} von 7 Tagen. Auch ein Tag Pause ist in Ordnung. Das hier ist keine Prüfung.` : "Nach dem Start steht der Schritt auch auf Ihrer Startseite."}</p>`;
+  const g = $("planGo"); if (g) g.onclick = ()=>{ if (active) setDay(n, 1, true); else { const q = plan.get(); q.k = k; q.on = true; plan.set(q); drawPlan(); $("planGo").focus({preventScroll:true}); } };
+  $("planDays").innerHTML = d.days.map((t,i)=>`<button class="tog day" data-i="${i}" aria-pressed="${!!days[i]}" aria-label="Tag ${i+1}: ${esc(t)}"><span class="box" aria-hidden="true">${days[i]?"✓":i+1}</span>${t}</button>`).join("");
+  $("planResetBox").hidden = !done;
 }
-$("planPills").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const p=plan.get(); p.k=b.dataset.k; plan.set(p); drawPlan(); });
-$("planCard").addEventListener("click", e=>{
-  const b = e.target.closest(".day"); if(!b) return;
-  const p = plan.get(), arr = (p.days[p.k] || [0,0,0,0,0,0,0]).slice();
-  arr[+b.dataset.i] = arr[+b.dataset.i] ? 0 : 1; p.days[p.k] = arr; plan.set(p); drawPlan();
-  const nb = $("planCard").querySelector(`.day[data-i="${b.dataset.i}"]`); if (nb) nb.focus();
-});
+$("planPills").addEventListener("click", e=>{ const b = e.target.closest("button"); if(!b) return; planK = b.dataset.k; drawPlan(); $("planPills").querySelector(`[data-k="${planK}"]`).focus({preventScroll:true}); });
+$("planDays").addEventListener("click", e=>{ const b = e.target.closest(".tog"); if(!b) return; const i = +b.dataset.i; setDay(i, b.getAttribute("aria-pressed")==="true" ? 0 : 1); $("planDays").children[i].focus({preventScroll:true}); });
+$("planReset").onclick = ()=>ask($("planResetBox"), "Alle Häkchen bei dieser Übung entfernen?", "Ja, entfernen", resetPlan);
 
-// Frühere Version der App: fertigen Test einmalig in den Verlauf übernehmen
+/* ================= ÄLTERE FASSUNGEN =================
+   Frühe Fassung: fertiger Test lag noch nicht im Verlauf. Einmal übernehmen. Alte Kartenliste aufräumen. */
 (function migrate(){
-  const s = store.get(), h = hist.get();
-  if (!h.length && s && s.done && Array.isArray(s.answers) && s.answers.length===Q.length){ answers = s.answers; hist.set([{t:0, s:scores()}]); }
+  let v = null; try{ v = JSON.parse(raw.get("antreiber-v1")||"null"); }catch(e){}
+  const a = obj(v).answers;
+  if (v && v.done){
+    if (!hist.get().length && Array.isArray(a) && a.length===Q.length && a.every(x=>isInt(x,1,5))) hist.set([{t:0, s:scores(a)}]);
+    run.clear();
+  }
+  raw.set("antreiber-karten2", null);
 })();
-refreshStart();
 
-/* ---- Selbst-Aktualisierung (nur in der Android-App) ----
+/* ================= NEUE VERSIONEN (Android- und iPhone-App) =================
    Inhalt: neue app.html laden, beim nächsten Start (oder „Jetzt neu laden“) verwenden.
-   App selbst (neue Erweiterungen): Hinweis „Jetzt aktualisieren“, lädt die neue APK, Installation über die alte.
-   Sparsam: höchstens alle 6 Stunden nachsehen, nur beim Öffnen. */
-const RUNNING = window.__AB_RUNNING || "web", SHELL = window.__AB_SHELL || 0, UPD = window.__AB_UPDATE || null;
-const raw = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ v===null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} } };
-function bar(text, btn, fn){
-  $("updateText").textContent = text; $("updateBtn").textContent = btn;
-  $("updateBtn").onclick = fn; $("updateLater").onclick = ()=>{ $("update").hidden = true; };
-  $("update").hidden = false;
+   App selbst (nur Android): Hinweis „Jetzt aktualisieren“, lädt die neue APK, Installation über die alte.
+   Sparsam: höchstens alle 6 Stunden nachsehen, nur beim Öffnen. Während des Tests erscheint kein Hinweis. */
+let news = null;
+function showBar(){
+  const on = !!news && here.v!=="quiz";
+  if (on){ $("updateText").textContent = news.text; $("updateBtn").textContent = news.btn; $("updateBtn").hidden = !news.btn; $("updateBtn").onclick = news.fn; }
+  $("update").hidden = !on; document.body.classList.toggle("hasbar", on);
 }
-function openApk(url){ window.location.href = url; }   // Capacitor öffnet fremde Adressen im Browser: Download, dann Installation
+function announce(kind, text, btn, fn){ if (news && news.kind==="app" && kind!=="app") return; news = {kind, text, btn, fn}; showBar(); }
+$("updateLater").onclick = ()=>{ news = null; showBar(); };
+const reloadNews = ()=>announce("inhalt", "Eine neue Version ist bereit. Ihre Ergebnisse bleiben erhalten.", "Jetzt neu laden", ()=>location.reload());
+function getApk(url){   // öffnet den Browser: Download, dann Installation über die alte App
+  announce("app", "Die Datei lädt jetzt im Browser. Öffnen Sie sie danach und tippen Sie auf „Aktualisieren“ oder „Installieren“. Ihre Ergebnisse bleiben erhalten.", "", null);
+  window.location.href = url;
+}
+async function print12(html){   // Prüfsumme wie in scripts/build.mjs; ohne Krypto-Baustein im Gerät: null
+  if (!(window.crypto && crypto.subtle)) return null;
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html));
+  return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,12);
+}
 async function checkUpdate(force){
   if (!isNative || !UPD || !UPD.base) return "web";
   const last = +(raw.get("ab-check") || 0);
-  if (!force && Date.now() - last < 6*3600*1000) return "warten";
+  if (!force && Date.now() - last < 6*3600*1000 && Date.now() >= last) return "warten";
   raw.set("ab-check", String(Date.now()));
   try{
     const v = await (await fetch(UPD.base + "version.json?t=" + Date.now(), {cache:"no-store"})).json();
     const apk = v.apkUrl || UPD.apk;
-    if ((v.minShell && v.minShell > SHELL) || (v.shell && v.shell > SHELL)){
-      bar("Eine neue Version der App ist da. Ihre Ergebnisse bleiben erhalten.", "Jetzt aktualisieren", ()=>openApk(apk));
-      if (v.minShell && v.minShell > SHELL) return "app";
-    }
-    if (!v.version || v.version === RUNNING) return "aktuell";
-    if (v.version === raw.get("ab-bundle-v")){ if ($("update").hidden && view !== "quiz") bar("Eine neue Version ist bereit.", "Jetzt neu laden", ()=>location.reload()); return "bereit"; }
-    if (v.version === raw.get("ab-bundle-bad") && !force) return "aktuell";   // ist schon einmal nicht sauber gestartet; von Hand darf man es noch einmal versuchen
-    const html = await (await fetch(UPD.base + "app.html?v=" + v.version, {cache:"no-store"})).text();
-    if (!html.includes('id="quiz"') || html.length < 5000) return "fehler: Download unvollständig";
-    raw.set("ab-bundle", html); raw.set("ab-bundle-v", v.version); raw.set("ab-bundle-base", window.__AB_BUILTIN || ""); raw.set("ab-bundle-bad", null);
-    if ($("update").hidden && view !== "quiz") bar("Eine neue Version ist bereit.", "Jetzt neu laden", ()=>location.reload());
-    return "bereit";
+    if (platform==="android" && apk && ((v.minShell||0) > SHELL || (v.shell||0) > SHELL)) announce("app", "Eine neue Version der App ist da. Ihre Ergebnisse bleiben erhalten.", "Jetzt aktualisieren", ()=>getApk(apk));
+    const appNew = !!news && news.kind==="app";
+    if ((v.minShell||0) > SHELL) return "app";
+    if (!v.version || v.version===RUNNING) return appNew ? "app" : "aktuell";
+    if (v.version===raw.get("ab-bundle-v")){ reloadNews(); return appNew ? "app" : "bereit"; }
+    if (v.version===raw.get("ab-bundle-bad") && !force) return "aktuell";   // ist schon einmal nicht sauber gestartet; von Hand darf man es noch einmal versuchen
+    const html = (await (await fetch(UPD.base + "app.html?v=" + v.version, {cache:"no-store"})).text()).replace(/\r\n?/g,"\n").trim();
+    if (!html.includes('id="quiz"') || !html.endsWith("</html>")) return "fehler: Download unvollständig";
+    const sum = await print12(html);
+    if (sum && sum!==v.version) return "fehler: Download passt nicht zusammen, bitte später noch einmal";
+    raw.set("ab-bundle-v", null);   // erst wenn alles gespeichert ist, gilt die neue Fassung
+    if (!raw.set("ab-bundle", html) || !raw.set("ab-bundle-base", window.__AB_BUILTIN || "") || !raw.set("ab-bundle-v", v.version)){
+      ["ab-bundle","ab-bundle-v","ab-bundle-base"].forEach(k=>raw.set(k,null)); return "fehler: zu wenig Speicherplatz"; }
+    raw.set("ab-bundle-bad", null); reloadNews();
+    return appNew ? "app" : "bereit";
   }catch(e){ return "fehler: " + ((e && e.message) || e); }   // kein Internet o. Ä.: beim nächsten Öffnen wieder
 }
-// Knopf „Nach Neuerungen suchen“ (nur in der App): prüft sofort und sagt, was Sache ist
-if (isNative && UPD && UPD.base){
+if (isNative && UPD && UPD.base){   // Knopf „Nach Neuerungen suchen“: prüft sofort und sagt, was Sache ist
   $("checkNow").hidden = false;
   $("checkNow").onclick = async ()=>{
     const m = $("checkMsg"); m.hidden = false; m.textContent = "Suche …";
     const r = await checkUpdate(true);
-    m.textContent = r === "aktuell" ? `Sie haben die neueste Version (Inhalt ${String(RUNNING).slice(0,6)}).`
-      : r === "bereit" ? "Neue Version geladen. Tippen Sie unten auf „Jetzt neu laden“."
-      : r === "app" ? "Eine neue Version der App ist da. Tippen Sie unten auf „Jetzt aktualisieren“."
+    m.textContent = r==="aktuell" ? `Sie haben die neueste Version (Inhalt ${String(RUNNING).slice(0,6)}).`
+      : r==="bereit" ? "Neue Version geladen. Tippen Sie unten auf „Jetzt neu laden“."
+      : r==="app" ? "Eine neue Version der App ist da. Tippen Sie unten auf „Jetzt aktualisieren“."
       : "Prüfen hat nicht geklappt. Besteht eine Internet-Verbindung? (" + r.replace(/^fehler: /,"") + ")";
   };
 }
-(async ()=>{
-  let name = "";
-  try{ if (App) name = (await App.getInfo()).version; }catch(e){}
-  $("ver").textContent = (name ? `App ${name} · ` : "") + `Inhalt ${String(RUNNING).slice(0,6)}`;
-})();
-checkUpdate(false);
-
-/* ---- Web-Fassung (Browser, GitHub Pages) ----
-   Service Worker legt die App ab, damit sie ohne Internet startet. Gibt es eine neue Version, erscheint „Jetzt neu laden“.
-   Am iPhone: Hinweis, wie man die App auf den Home-Bildschirm legt. In Chrome: Knopf „App installieren“. */
-const isWeb = !isNative && !!window.__AB_WEB;   // Web-Fassung (GitHub Pages), nicht die App
-if (isWeb && "serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")){
-  navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(reg=>{
-    reg.addEventListener("updatefound", ()=>{ const w = reg.installing; if(!w) return;
-      w.addEventListener("statechange", ()=>{ if (w.state==="installed" && navigator.serviceWorker.controller && view!=="quiz") bar("Eine neue Version ist bereit.", "Jetzt neu laden", ()=>location.reload()); }); });
-  }).catch(()=>{});
-}
-if (isWeb){
-  const ua = navigator.userAgent, standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-  const ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
-  let deferred = null;
-  window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferred = e; drawInstall(); });
-  function drawInstall(){
-    const el = $("install");
-    if (standalone){ el.hidden = true; return; }
-    if (ios) el.innerHTML = `<h3>Als App aufs iPhone</h3><p>So haben Sie den Test immer griffbereit – auch ohne Internet:</p><ol><li>Tippen Sie in Safari unten auf <b>Teilen</b> (Viereck mit Pfeil nach oben).</li><li>Wählen Sie <b>„Zum Home-Bildschirm“</b>.</li><li>Tippen Sie auf <b>Hinzufügen</b>.</li></ol><p class="hint">Es wird nichts aus dem App Store geladen. Ihre Antworten bleiben auf dem iPhone.</p>`;
-    else if (android) el.innerHTML = `<h3>Als App aufs Handy</h3><p>Für Android gibt es die App zum Herunterladen. Oder Sie legen diese Seite als App auf den Startbildschirm.</p><div class="row">${deferred?`<button class="btn" id="installBtn">App installieren</button>`:""}<a class="btn ghost" href="${(UPD&&UPD.apk)||"https://github.com/wolfgangtiefenthaler78-sys/antreiber/releases/latest/download/antreiber.apk"}">Android-App laden</a></div>`;
-    else el.innerHTML = `<h3>Auch am Handy</h3><p>Öffnen Sie diese Seite am Handy. Am iPhone legen Sie sie über „Teilen → Zum Home-Bildschirm“ als App ab. Für Android gibt es die App zum Herunterladen.</p>${deferred?`<div class="row"><button class="btn" id="installBtn">App installieren</button></div>`:""}`;
-    el.hidden = false;
-    const b = $("installBtn"); if (b) b.onclick = async ()=>{ if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; drawInstall(); };
-  }
-  drawInstall();
-}
-
 if (App){
   App.addListener("appStateChange", st=>{ if (st.isActive) checkUpdate(false); });
-  App.addListener("backButton", ()=>{
-    if (view==="quiz") goBack();
-    else if (view==="result"){ show("start"); refreshStart(); }
-    else if (view==="tools" || view==="legal" || view==="science") closeTools();
-    else App.exitApp();
-  });
+  App.addListener("backButton", ()=>{ if (here.v==="quiz") prevQ(); else if (here.v==="start") App.exitApp(); else back(); });
 }
+
+/* ================= WEB-FASSUNG (Browser, GitHub Pages) =================
+   Service Worker legt die App ab, damit sie ohne Internet startet. Gibt es eine neue Version, erscheint „Jetzt neu laden“.
+   Hinweise zum Ablegen am Startbildschirm. Am iPhone stehen sie vor dem Test: Ergebnisse aus Safari wandern nicht mit. */
+if (isWeb) try{
+  if ("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+    navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(reg=>{
+      reg.addEventListener("updatefound", ()=>{ const w = reg.installing; if(!w) return;
+        w.addEventListener("statechange", ()=>{ if (w.state==="installed" && navigator.serviceWorker.controller) reloadNews(); }); });
+    }).catch(()=>{});
+  }
+  const ua = navigator.userAgent, standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone===true;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+  let deferred = null;
+  const drawInstall = ()=>{
+    const el = $("install"), btn = deferred ? `<button class="btn" id="installBtn">App installieren</button>` : "";
+    if (standalone){ el.hidden = true; return; }
+    if (ios){
+      if (!el.firstChild){
+        el.innerHTML = `<details id="iosHelp"><summary><h3>iPhone: zuerst auf den Home-Bildschirm legen</h3></summary><div class="stack g8" style="padding:6px 0 8px">
+          <p>So haben Sie den Test wie eine App, auch ohne Internet. Machen Sie das am besten <b>vor</b> dem Test: Ergebnisse aus Safari kommen nicht in die App mit.</p>
+          <ol class="steps"><li>Tippen Sie auf <b>Teilen</b> (Viereck mit Pfeil nach oben). Sehen Sie es nicht? Dann zuerst auf die drei Punkte <b>…</b></li><li>Wählen Sie <b>„Zum Home-Bildschirm“</b>. Eventuell müssen Sie dafür weiter nach unten wischen.</li><li>Tippen Sie auf <b>Hinzufügen</b>.</li></ol>
+          <p class="hint">Steht „Zum Home-Bildschirm“ nicht da? Dann öffnen Sie diese Seite zuerst in Safari.</p></div></details>`;
+        $("cta").after(el);
+      }
+    } else if (android) el.innerHTML = `<h3>Als App aufs Handy</h3><p>Dann liegt der Test auf Ihrem Startbildschirm und läuft auch ohne Internet.</p>${btn?`<div class="row">${btn}</div>`:""}
+        <p class="hint">${btn?"Oder laden":"Laden"} Sie die <a href="https://github.com/wolfgangtiefenthaler78-sys/antreiber/releases/latest/download/antreiber.apk">Android-App als Datei</a>. Android fragt dann, ob Sie Apps aus dieser Quelle erlauben. Ergebnisse aus dem Browser kommen dorthin nicht mit.</p>`;
+    else el.innerHTML = `<h3>Auch am Handy</h3><p>Öffnen Sie diese Seite am Handy. Dort können Sie sie als App ablegen, am iPhone über „Teilen“ und „Zum Home-Bildschirm“.</p><p class="hint">${WEB.replace("https://","")}</p>${btn?`<div class="row">${btn}</div>`:""}`;
+    el.hidden = false;
+    const b = $("installBtn"); if (b) b.onclick = async ()=>{ const d = deferred; if(!d) return; deferred = null; d.prompt(); try{ await d.userChoice; }catch(e){} drawInstall(); };
+  };
+  window.addEventListener("beforeinstallprompt", e=>{ e.preventDefault(); deferred = e; drawInstall(); });
+  window.addEventListener("appinstalled", ()=>{ $("install").hidden = true; });
+  drawInstall();
+}catch(e){}
+
+/* ================= LOS GEHT'S ================= */
+const showVer = ()=>{ $("ver").textContent = verText().replace(", "," · "); setMail(); };
+showVer();
+if (App) App.getInfo().then(i=>{ appName = i.version || ""; showVer(); }).catch(()=>{});
+if (isNative) render({v:"start"}, true);
+else {
+  const st = fromHash() || (history.state && history.state.v ? history.state : {v:"start", n:0});
+  try{ history.scrollRestoration = "manual"; history.replaceState(st, "", location.pathname + location.search); }catch(e){}
+  render(st, true);
+  window.addEventListener("popstate", e=>{ const h = fromHash(); if (h) try{ history.replaceState(h, "", location.pathname + location.search); }catch(x){} render(h || (e.state && e.state.v ? e.state : {v:"start", n:0})); });
+}
+// Erst hier gilt der Start als gelungen (für den Lader und den Wächter ganz oben)
+raw.set("ab-boot-ok", RUNNING); window.__AB_OK = true; document.documentElement.className = "";
+checkUpdate(false);
 </script>
 </body>
 </html>

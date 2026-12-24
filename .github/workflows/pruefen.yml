@@ -1,0 +1,96 @@
+name: App prüfen
+
+# Probiert die App durch, bevor etwas veröffentlicht wird. Läuft
+#   - bei jeder Änderung auf einem Arbeits-Zweig (claude/…)
+#   - vor jeder Veröffentlichung (android.yml und pages.yml rufen diese Datei auf)
+# Es werden keine Geheimnisse verwendet und nichts veröffentlicht.
+on:
+  push:
+    branches: ['claude/**']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLAYWRIGHT: playwright@1.63.0   # Browser für die Prüfung, steckt nicht in der App
+
+jobs:
+  browser:
+    name: Im Browser (${{ matrix.browser == 'webkit' && 'wie iPhone' || 'wie Android' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm i --no-save "$PLAYWRIGHT" && npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm run pruefen -- ${{ matrix.browser }}
+
+  android:
+    name: Android-App
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm run android
+      - name: Test-App bauen
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3 4 5; do ./gradlew --version --no-daemon && break; [ "$i" = 5 ] && exit 1; echo "Gradle-Download fehlgeschlagen, neuer Versuch in $((i*30)) s"; sleep $((i*30)); done
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../antreiber.apk
+      # Zusätzlich auf Arbeits-Zweigen: App auf nachgestellten Handys starten und Bilder machen.
+      # Auf main entfällt das, damit ein hängendes Test-Handy keine Veröffentlichung aufhält.
+      - name: Nachgestellte Handys vorbereiten
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          npm i --no-save "$PLAYWRIGHT" && npx playwright install android
+      - name: Neues Handy (Android 15)
+        if: github.ref != 'refs/heads/main'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: node scripts/handy-test.mjs 35
+      - name: Älteres Handy (Android 10)
+        if: github.ref != 'refs/heads/main' && !cancelled()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 5
+          script: node scripts/handy-test.mjs 29
+      - name: Test-App und Bilder ablegen
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Antreiber-Test-APK
+          path: |
+            antreiber.apk
+            bilder/
+          retention-days: 14
