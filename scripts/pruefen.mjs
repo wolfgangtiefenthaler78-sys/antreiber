@@ -377,6 +377,16 @@ test('App: Neuerungen laden', async t => {
   page = await start({ version: hash12(neu) }, neu, { daten: { 'ab-check': String(Date.now() - 36e5) } }); await page.waitForTimeout(400); assert.ok(await page.isHidden('#update'));
 });
 
+test('Play Store und iPhone: App fragt nirgends nach', async t => {   // gebaut mit AB_STORE=1; so steht es im Datenschutz
+  const store = readFileSync('www/index.html', 'utf8').replace(/window\.__AB_UPDATE = [^;]+;/, 'window.__AB_UPDATE = null;'); assert.ok(store.includes('window.__AB_UPDATE = null;'));
+  assert.match(readFileSync('.github/workflows/ios.yml', 'utf8'), /AB_STORE=1 npm run build/); assert.match(readFileSync('.github/workflows/android.yml', 'utf8'), /AB_STORE=1 npm run android/);
+  for (const app of ['ios', 'android']) {
+    const page = await open(t, { url: WEB + 'datenschutz.html', app }), weg = []; page.on('request', r => { if (/^https?:/.test(r.url()) && !r.url().startsWith(ROOT)) weg.push(r.url()); });
+    await page.route(APP, r => r.fulfill({ contentType: 'text/html', body: store })); await page.goto(APP); await page.waitForFunction(() => /App 1\.0\.99/.test(document.getElementById('ver').textContent));
+    assert.ok(await page.isHidden('#checkNow')); assert.equal(await page.evaluate(() => checkUpdate(true)), 'web'); await page.waitForTimeout(300); assert.deepEqual(weg, []);
+  }
+});
+
 test('iPhone und Android im Browser: Hinweise zum Ablegen', async t => {
   const alsGeraet = ua => `Object.defineProperty(navigator, 'userAgent', { get: () => ${JSON.stringify(ua)} })`;
   let page = await open(t, { vorher: alsGeraet('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1') });
@@ -389,7 +399,7 @@ test('Pflicht-Hinweise und Links', async t => {
   const page = await open(t), html = readFileSync('dist/app.html', 'utf8'), legal = readFileSync('web/datenschutz.html', 'utf8');
   for (const s of ['keine Diagnose', 'Partner-Angebot', 'Kein Ersatz für ärztliche oder psychotherapeutische Behandlung', 'Kahler T. (1975)', '10.1177/036215377500500318', 'MAYOKA andersch gsund OG', 'Datenschutzbehörde']) assert.ok(html.includes(s), 'fehlt in der App: ' + s);
   for (const s of ['MAYOKA andersch gsund OG', 'office@mayoka.at', 'Datenschutzbehörde']) assert.ok(legal.includes(s), 'fehlt in datenschutz.html: ' + s);
-  assert.ok(!/<!-- (RECHTLICHES|HINTERGRUND) -->/.test(html));
+  assert.ok(!/<!-- (RECHTLICHES|HINTERGRUND) -->/.test(html)); assert.equal((await page.context().cookies()).length, 0, 'Cookies');
   const ziele = await page.evaluate(() => Array.from(document.querySelectorAll('a[href]')).map(a => a.href).filter(h => /^https?:/.test(h) && !h.startsWith(location.origin)));
   const fremd = ziele.filter(h => !/^https:\/\/(mayoka\.at|doi\.org|(www\.)?dsb\.gv\.at|www\.ris\.bka\.gv\.at|docs\.github\.com)([/?#]|$)/.test(h));
   assert.deepEqual(fremd, [], 'unerwartete Links nach außen'); assert.ok(await page.evaluate(() => Array.from(document.querySelectorAll('a[target=_blank]')).every(a => a.rel.includes('noopener'))));

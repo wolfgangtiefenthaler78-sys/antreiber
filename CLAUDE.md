@@ -25,7 +25,7 @@ Stand Dezember 2026: Test mit ausgewählten Personen, noch nicht in den Stores.
 | Datenschutz und Impressum (ein Text für App und Web) | `src/rechtliches.html` (Firmenangaben laut Impressum mayoka.at) |
 | Wissenschaftlicher Hintergrund | `src/hintergrund.html` |
 | Feste Dateien (Schriften, Logo, Capacitor-Kern) | `static/` |
-| Bau: Lader `www/index.html` + Update-Dateien `dist/` + Web-Fassung `web/` (mit Service Worker) | `scripts/build.mjs` (`npm run build`, `npm run android`; `AB_STORE=1` = Play-Store-Fassung ohne eigene Neuerungs-Suche) |
+| Bau: Lader `www/index.html` + Update-Dateien `dist/` + Web-Fassung `web/` (mit Service Worker) | `scripts/build.mjs` (`npm run build`, `npm run android`; `AB_STORE=1` = Fassung für Play Store und iPhone, fragt nie bei GitHub nach) |
 | Automatische Prüfung (Ansichten, Testlauf, alte Daten, Löschen, Neuerungen, offline) | `scripts/pruefen.mjs` (`npm run build && npm run pruefen`) |
 | Prüfung auf nachgestellten Handys (nur bei GitHub, Bilder unter „Artifacts“) | `scripts/handy-test.mjs` (Android; hell/dunkel nur per Bildschirmfoto prüfen, Playwright stellt die Seite fest auf hell), `scripts/bildpunkte.mjs` (misst Farben in Bildern, auch vom iPhone) |
 | Symbole, Startbild, Vorschau- und Store-Bilder aus `assets/icon.svg`, `assets/icon-round.svg` | `scripts/icons.mjs` (nur bei Symbol-Änderung; `ic_launcher_foreground.xml` von Hand gleich halten) |
@@ -33,7 +33,7 @@ Stand Dezember 2026: Test mit ausgewählten Personen, noch nicht in den Stores.
 | iPhone-Projekt | `ios/` (`npx cap sync ios`; Bau in `.github/workflows/ios.yml`, von Hand starten) |
 | Store-Unterlagen (Texte, Bilder, Schritte, Android-Entwicklerprüfung) | `store/` |
 | Nativer Stand, Update-Links | `app-meta.json` (`shell` +1 bei Änderungen an Plugins, Berechtigungen, Symbol, `capacitor.config.json`, `android/`) |
-| Android-Projekt, Symbol, Startbild; Leisten oben und unten in Seitenfarbe (`MainActivity.java`) | `android/` |
+| Android-Projekt, Symbol, Startbild; Leisten oben und unten in Seitenfarbe, keine Cookies von GitHub (`MainActivity.java`) | `android/` |
 | Prüfen, bauen, veröffentlichen | `.github/workflows/`: `pruefen.yml` (jeder Push auf `claude/…`, vor jeder Veröffentlichung), `android.yml` (Push auf `main` → Release „neueste Version“ mit `.apk` + `.aab`; Datei nicht umbenennen, sonst beginnt die Versionsnummer von vorne), `pages.yml` (Push auf `main` → Web-Fassung) |
 
 ## Gespeicherte Daten (localStorage) – Formate nur erweitern, nie brechen
@@ -41,10 +41,10 @@ Stand Dezember 2026: Test mit ausgewählten Personen, noch nicht in den Stores.
 `antreiber-satz` `{k,t,c}` · `antreiber-plan` `{k,on,days,last}` · `antreiber-karten3` gesehene Karten · `ab-…` nur für Neuerungen.
 „Alle meine Daten löschen“ entfernt alles mit `antreiber-`. Neue Schlüssel ebenso nennen und in `src/rechtliches.html` ergänzen.
 
-## Selbst-Aktualisierung
+## Selbst-Aktualisierung (nur Android-App von der eigenen Seite; Play Store und TestFlight/App Store aktualisieren selbst)
 - Inhalt: App prüft beim Öffnen (höchstens alle 6 h) `releases/latest/download/version.json`, lädt `app.html`, vergleicht die Prüfsumme, zeigt „Jetzt neu laden“.
   Startet eine neue Version nicht sauber, nimmt der Lader wieder die eingebaute.
-- Nativ (nur Android): ist `shell` im Release höher, zeigt die App „Jetzt aktualisieren“ → lädt `antreiber.apk`, Installation über die alte.
+- Nativ: ist `shell` im Release höher, zeigt die App „Jetzt aktualisieren“ → lädt `antreiber.apk`, Installation über die alte.
 - Neue Inhalte müssen auch unter der ältesten verteilten App laufen: keine neuen Dateien aus `static/` voraussetzen, `id="quiz"` muss vorkommen.
 
 ## Geheimnisse – nie in Code, Commits oder Antworten

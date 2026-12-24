@@ -55,6 +55,10 @@ const leisten = async (name, dunkel) => {
 
 sh('settings', 'put', 'global', 'hide_error_dialogs', '1');   // „System reagiert nicht“ auf langsamen Test-Rechnern soll sich nicht vor die App legen
 for (const g of ['1.05', '1.0']) { sh('settings', 'put', 'system', 'font_scale', g); await wait(1000); }   // gilt erst, wenn sich danach eine Einstellung wie die Schriftgröße ändert
+if (api > 30) {   // Kurz nach dem allerersten Einschalten stellt Android seine Farben um und baut offene Apps neu auf: das abwarten
+  let i = 0; while (i < 30 && !/\[x\] com\.android\.systemui:/.test(sh('cmd', 'overlay', 'list'))) { i++; await wait(2000); }
+  await wait(4000); console.log(`· Farben des Handys stehen${i < 30 ? ` nach ${2 * i} s` : ' nicht fest, weiter'}`);
+}
 adb('install', '-r', 'antreiber.apk');
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), '· WebView', (sh('dumpsys', 'webviewupdate').match(/Current WebView package[^\n]*/) || ['?'])[0]);
 adb('logcat', '-c');

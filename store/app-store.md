@@ -47,6 +47,7 @@ Der Bau läuft bei GitHub, dafür braucht es keinen Mac. Nur für das Zertifikat
 6. **TestFlight-Link erzeugen**: TestFlight → Externe Tests → Gruppe anlegen → „Öffentlicher Link aktivieren“.
    Diesen Link kann man per Newsletter verschicken. Tester laden die TestFlight-App und tippen auf den Link.
    Beim ersten externen Test prüft Apple den Build kurz (meist unter einem Tag).
+   **Neue Fassung verteilen:** Schritt 5 wiederholen. TestFlight sagt den Testern Bescheid; die iPhone-App selbst fragt nirgends nach.
 7. **App Store**: In App Store Connect Texte (wie in `store/play-store.md`), Bildschirmfotos (großes iPhone, 1290 × 2796;
    erzeugen mit `npm run build && node scripts/bilder.mjs iphone`),
    Datenschutz-Angaben („Daten werden nicht erhoben“), Altersfreigabe 4+, Kategorie „Gesundheit und Fitness“.
