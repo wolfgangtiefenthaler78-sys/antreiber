@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { farben } from '../scripts/bildpunkte.mjs';
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 64e6 }), sh = (...a) => adb('shell', ...a).toString(), wait = ms => new Promise(r => setTimeout(r, ms));
 const APP = 'at.mayoka.antreiber', fassung = process.argv[2];
-const start = () => sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`), nacht = x => sh('cmd', 'uimode', 'night', x);
+const start = () => sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`), nacht = x => { const a = sh('cmd', 'uimode', 'night', x).trim(), d = (sh('dumpsys', 'uimode').match(/mNightMode=[^\n]*|mComputedNightMode=[^\n]*|mCurUiMode=[^\n]*/g) || []).join(' ').slice(0, 160); console.log(`· Handy auf ${x}: ${a} · ${d}`); };
 mkdirSync('bilder', { recursive: true });
 let rand = null;
 const raender = async () => { for (let i = 0; i < 12; i++) { try { sh('uiautomator', 'dump', '/sdcard/v.xml'); const n = [...sh('cat', '/sdcard/v.xml').matchAll(/<node [^>]*>/g)].map(m => m[0]).find(n => n.includes('class="android.webkit.WebView"')); if (n) return n.match(/bounds="([^"]*)"/)[1].match(/\d+/g).map(Number); } catch { /* noch beschäftigt */ } await wait(1500); } throw new Error('App nicht gefunden'); };
