@@ -7,13 +7,15 @@ permissions:
   contents: read
 jobs:
   umstieg:
-    name: Umstieg (Android-Stufe ${{ matrix.api }})
+    name: ${{ matrix.art }} (${{ matrix.api }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         api: [35, 33, 31, 29]
+        art: [umstieg]
+        include: [{ api: 35, art: neu-zu }, { api: 29, art: neu-zu }, { api: 33, art: neu-offen }, { api: 29, art: neu-offen }]
     steps:
       - uses: actions/checkout@v6
       - run: |
@@ -27,4 +29,4 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.api == 29 && 'Nexus 5' || 'pixel_6' }}
-          script: node versuch/umstieg.mjs ${{ matrix.api }} 1.0.11 94f0e558be05
+          script: ${{ matrix.art == 'umstieg' && format('node versuch/umstieg.mjs {0} 1.0.11 94f0e558be05', matrix.api) || format('node versuch/speicher.mjs {0} {1}', matrix.api, matrix.art) }}

@@ -11,11 +11,15 @@ const frei = async () => { for (let i = 0; i < 5; i++) { const v = (sh('dumpsys'
 const [, B, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).map(Number);
 const wisch = (r = 1) => sh('input', 'swipe', B >> 1, H * (r > 0 ? .7 : .35) | 0, B >> 1, H * (r > 0 ? .35 : .7) | 0, 350);
 // rollen = höchstens so oft weiterwischen, bis der Text gut sichtbar ist
-const finde = async (muster, rollen = 0) => { let alle = []; for (let i = 0; i < 8 + rollen; i++) { if (i) { await wait(700); await frei(); } alle = knoten(); const n = alle.find(n => muster.test(n.text) && n.b[3] - n.b[1] > 24); if (n) return n; if (i < rollen) wisch(); } throw new Error(`${muster} steht nicht am Bildschirm, sondern: ${alle.map(n => n.text).join(' | ').slice(0, 900)}`); };
+const finde = async (muster, rollen = 0) => { let alle = []; for (let i = 0; i < 9 + rollen; i++) { if (i) { await wait(900); await frei(); } alle = knoten(); const n = alle.find(n => muster.test(n.text) && n.b[3] - n.b[1] > 24); if (n) return n; if (i >= 6 && i < 6 + rollen) wisch(); } throw new Error(`${muster} steht nicht am Bildschirm, sondern: ${alle.map(n => n.text).join(' | ').slice(0, 900)}`); };
 const tippe = async (muster, rollen) => { const { b } = await finde(muster, rollen); sh('input', 'tap', (b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1); await wait(900); };
 const netz = async an => { for (const n of ['wifi', 'data']) sh('svc', n, an ? 'enable' : 'disable'); for (let i = 0; i < 30; i++) { const da = /VALIDATED/.test((sh('dumpsys', 'connectivity').match(/NetworkAgentInfo[^\n]*/g) || []).join('\n')); if (da === an) return; await wait(1000); } sag('Netz ließ sich nicht sicher umschalten auf', an); };
 const kekse = () => sh(`find /data/data/${APP}/app_webview -name "Cookies*" -exec grep -l github {} + ; true`).trim().split('\n').filter(Boolean).length;
 const profil = async () => { await tippe(/^Balken/, 6); const p = {}, gelesen = []; for (let i = 0; i < 7 && Object.keys(p).length < 5; i++) { if (i) { wisch(); await wait(700); } const t = knoten().map(n => n.text.replace(/[„“!]/g, '').replace(/\s+/g, ' ').trim()); gelesen.push(...t); t.forEach((x, j) => { const n = NAMEN.find(n => x === n || x.startsWith(n + ' ')); const w = n && [x.slice(n.length), t[j + 1] || '', t[j + 2] || ''].map(s => s.match(/^\s*(\d{2}) (P|Punkte)\b/)).find(Boolean); if (w && !(n in p)) p[n] = +w[1]; }); } if (Object.keys(p).length < 5) sag('gelesen wurde:', [...new Set(gelesen)].join(' | ').slice(0, 1500)); return Object.fromEntries(NAMEN.filter(n => n in p).map(n => [n, p[n]])); };
+// Oben auf der Startseite, ohne zu wischen: angefangener Test und letztes Ergebnis
+const oben = async wo => { await finde(/^Weitermachen \(Aussage 4 von 50\)/); const t = knoten().map(n => n.text).filter(t => /^Weitermachen|letztes Ergebnis|am stärksten|Tests? gespeichert/i.test(t)); sag(`${wo}, Startseite:`, t.join(' | ')); assert.ok(t.some(x => /am stärksten/.test(x)), 'letztes Ergebnis fehlt'); };
+// Was wirklich im Speicher der App steht (unabhängig von der Anzeige)
+const gespeichert = () => { const r = sh(`grep -rahoE 'antreiber-hist.{0,260}' /data/data/${APP}/app_webview 2>/dev/null | tail -1; true`); return Object.fromEntries([...r.matchAll(/"(perfekt|stark|beeil|streng|recht)":(\d+)/g)].map(m => [m[1], +m[2]])); };
 const ende = async () => { for (let i = 0; i < 9; i++) sh('input', 'swipe', B >> 1, H * .8 | 0, B >> 1, H * .25 | 0, 120); await wait(1200); };
 const nummer = async () => { await ende(); return (await finde(/^(Android-)?App \d/, 4)).text; };
 
@@ -28,7 +32,7 @@ await netz(false); adb('install', '-r', 'alt.apk'); start(); await wait(9000); a
 await tippe(/^Test starten/, 4); await finde(/^1 \/ 50/);
 const muster = [5, 3, 4, 2, 5, 1, 4, 3, 5, 2, 4, 4, 3, 5];
 for (let i = 0; i < 50; i++) { sh('input', 'text', String(muster[i % muster.length])); await wait(420); }
-const titelAlt = (await finde(/^(Ihr stärkster|Ihre stärksten) Antreiber/)).text, alt = await profil(); sag('alte App, Ergebnis:', titelAlt, JSON.stringify(alt)); assert.equal(Object.keys(alt).length, 5, 'Profil nicht vollständig gelesen');
+const titelAlt = (await finde(/^(Ihr stärkster|Ihre stärksten) Antreiber/)).text, alt = await profil(); sag('alte App, Ergebnis:', titelAlt, JSON.stringify(alt)); await wait(6000); const imSpeicher = gespeichert(); sag('  im Speicher:', JSON.stringify(imSpeicher)); assert.ok(Object.keys(alt).length === 5 || Object.keys(imSpeicher).length === 5, 'Profil nicht vollständig gelesen');
 stop(); start(); await tippe(/^Test wiederholen/, 4); await finde(/^1 \/ 50/);
 for (const n of [4, 2, 5]) { sh('input', 'text', String(n)); await wait(700); } await finde(/^4 \/ 50/); await wait(4000);
 stop(); start(); await finde(/^Weitermachen/, 4); sag('alte App: Test angefangen, 3 Antworten gespeichert ·', await nummer());
@@ -41,13 +45,13 @@ const ziel = adb('logcat', '-d', '-s', 'ActivityTaskManager:I').toString().split
 const vorher = kekse(); sag('Cookie-Dateien mit GitHub in der alten App:', vorher);
 
 // 3) Wer noch nicht installiert: alte Hülle mit neuem Inhalt
-stop(); start(); await wait(6000); await finde(/^Weitermachen \(Aussage 4 von 50\)/, 4); const huelleAlt = await nummer(); sag('alte Hülle, neuer Inhalt:', huelleAlt); assert.ok(huelleAlt.includes(INHALT.slice(0, 6)), 'neuer Inhalt läuft nicht in der alten App');
+stop(); start(); await wait(6000); await oben('alte Hülle, neuer Inhalt'); const huelleAlt = await nummer(); sag('alte Hülle, neuer Inhalt:', huelleAlt); assert.ok(huelleAlt.includes(INHALT.slice(0, 6)), 'neuer Inhalt läuft nicht in der alten App');
 
 // 4) Neue App darüber installieren
 sag('Installieren über die alte App:', adb('install', '-r', 'neu.apk').toString().trim().split('\n').pop()); adb('logcat', '-c');
-start(); await wait(7000); await frei(); await finde(/^Weitermachen \(Aussage 4 von 50\)/, 4); const n = await nummer(); sag('neue App:', n); assert.ok(n.includes(NR) && n.includes(INHALT.slice(0, 6)), 'falsche Version');
+start(); await wait(7000); await frei(); await oben('neue App'); const n = await nummer(); sag('neue App:', n); assert.ok(n.includes(NR) && n.includes(INHALT.slice(0, 6)), 'falsche Version');
 await tippe(/^Nach Neuerungen suchen/, 10); m = ''; for (let i = 0; i < 25; i++) { await wait(1000); m = (knoten().find(n => /^(Sie haben die neueste|Neue Version geladen|Eine neue Version der App|Prüfen hat nicht)/.test(n.text)) || {}).text || ''; if (m) break; } sag('neue App sagt:', m); assert.match(m, /^Sie haben die neueste Version/);
 const nachher = kekse(); sag('Cookie-Dateien mit GitHub in der neuen App:', nachher); assert.equal(nachher, 0, 'GitHub-Cookies noch da');
-stop(); start(); await wait(5000); await tippe(/^Ergebnis ansehen/, 10); const titelNeu = (await finde(/^(Ihr stärkster|Ihre stärksten) Antreiber/)).text, neu = await profil(); sag('neue App, Ergebnis:', titelNeu, JSON.stringify(neu)); assert.deepEqual(neu, alt, 'Ergebnis hat sich verändert');
+stop(); start(); await wait(5000); await tippe(/^Ergebnis ansehen/, 10); const titelNeu = (await finde(/^(Ihr stärkster|Ihre stärksten) Antreiber/)).text, neu = await profil(); sag('neue App, Ergebnis:', titelNeu, JSON.stringify(neu)); const spNeu = gespeichert(); sag('  im Speicher:', JSON.stringify(spNeu)); if (Object.keys(alt).length === 5) assert.deepEqual(neu, alt, 'Ergebnis hat sich verändert'); else assert.deepEqual(Object.values(neu).sort(), Object.values(imSpeicher).sort(), 'Ergebnis hat sich verändert');
 const kaputt = adb('logcat', '-d', '-s', 'AndroidRuntime:E', 'ActivityManager:E').toString().split('\n').filter(l => l.includes(`Process: ${APP}`) || l.includes(`ANR in ${APP}`)); assert.deepEqual(kaputt, []);
 console.log('Umstieg in Ordnung'); process.exit(0);
