@@ -17,7 +17,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const start = () => sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 const stop = () => sh('am', 'force-stop', APP);
 const protokoll = (...f) => adb('logcat', '-d', '-s', ...f).toString().split('\n');
-const fehler = () => protokoll('Capacitor/Console:*', 'AndroidRuntime:E').filter(l => /Uncaught|FATAL EXCEPTION|SyntaxError/.test(l));
+// Nur Fehler unserer App. „triggerEvent“ meldet die Hülle beim Start manchmal, bevor die Seite da ist: ohne Folgen.
+const fehler = () => protokoll('Capacitor/Console:E', 'AndroidRuntime:E').filter(l => l.includes(`Process: ${APP}`) || (/Uncaught|SyntaxError/.test(l) && !l.includes("'triggerEvent'")));
 const bild = name => { const b = adb('exec-out', 'screencap', '-p'); mkdirSync('bilder', { recursive: true }); writeFileSync(`bilder/android-${api}-${name}.png`, b); return farben(b); };
 
 // Was gerade am Bildschirm steht (so liest es auch eine Vorlese-Hilfe), und darauf tippen wie mit dem Finger
@@ -31,8 +32,8 @@ const taste = async () => { sh('input', 'keyevent', '4'); await wait(1200); };  
 
 // Leisten des Handys: Uhrzeit lesbar, App beginnt darunter, Farbe passt zur App und geht ohne Kante in sie über
 const leisten = async (name, dunkel) => {
-  let web; for (let i = 0; i < 6 && !web; i++) { if (i) await wait(1500); web = knoten().find(n => n.art === 'android.webkit.WebView'); }
-  assert.ok(web, 'Fenster der App nicht gefunden');
+  let web, alle = []; for (let i = 0; i < 10 && !web; i++) { if (i) await wait(2000); alle = knoten(); web = alle.find(n => n.art === 'android.webkit.WebView'); }
+  assert.ok(web, `${name}: Fenster der App nicht gefunden. Vorne ist: ${(sh('dumpsys', 'window').match(/mCurrentFocus=[^\n]*/) || ['?'])[0]} · ${alle.map(n => n.text).filter(Boolean).join(' | ').slice(0, 400)}`);
   const b = bild(name), [, oben, , unten] = web.b, links = Math.round(b.w * .02), rechts = Math.round(b.w * .98);
   const leiste = b.haeufigste(0, 0, Math.round(b.w / 3), oben), kontrast = b.kontrast(leiste, 0, 0, Math.round(b.w / 3), oben);
   const [o1, o2] = [b.at(links, oben - 3), b.at(links, oben + 2)], [u1, u2] = [b.at(rechts, unten - 3), b.at(rechts, Math.min(b.h - 1, unten + 3))];
@@ -44,6 +45,7 @@ const leisten = async (name, dunkel) => {
   assert.ok(b.nah(u1, u2, 16), name + ': Kante zwischen App und Leiste unten');
 };
 
+sh('settings', 'put', 'global', 'hide_error_dialogs', '1');   // „System reagiert nicht“ auf langsamen Test-Rechnern soll sich nicht vor die App legen
 adb('install', '-r', 'antreiber.apk');
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), '· WebView', (sh('dumpsys', 'webviewupdate').match(/Current WebView package[^\n]*/) || ['?'])[0]);
 adb('logcat', '-c');
