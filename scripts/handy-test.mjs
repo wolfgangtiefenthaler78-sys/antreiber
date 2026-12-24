@@ -109,11 +109,9 @@ const links = protokoll('ActivityTaskManager:I').filter(l => /START u0/.test(l))
 assert.ok(links.some(l => /VIEW .*dat=https:\/\/(www\.)?mayoka\.at/.test(l)), 'Logo öffnet nichts: ' + links.join(' | ')); console.log('✓ Logo öffnet mayoka.at im Browser');
 start(); await wait(1500); assert.ok(await page.evaluate(() => here.v === 'start' && document.visibilityState === 'visible'), 'App ist nach dem Browser nicht mehr da');
 
-// Handy wechselt bei offener App auf dunkel (z. B. abends): Seite und Leisten müssen zusammenpassen
-const dunkel = () => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
-sh('cmd', 'uimode', 'night', 'yes'); await wait(3000);
-console.log('· Wechsel bei offener App: Seite ist', await dunkel() ? 'dunkel' : 'hell'); await leisten('wechsel', await dunkel()); console.log('✓ Leisten wechseln mit');
-stop(); start(); page = await seite(); await wait(1500);
-assert.ok(await dunkel()); await leisten('dunkel', true); console.log('✓ dunkle Ansicht folgt dem Handy');
-assert.deepEqual(fehler(), [], 'Fehler im Protokoll');
-await device.close(); console.log('Alles in Ordnung'); process.exit(0);
+// Hell und dunkel: ab hier nur noch schauen. Solange Playwright verbunden ist, stellt es die Seite fest auf „hell“.
+assert.deepEqual(fehler(), [], 'Fehler im Protokoll'); await device.close(); stop(); start(); await wait(6000);
+const nacht = async an => { sh('cmd', 'uimode', 'night', an ? 'yes' : 'no'); await wait(3500); };
+await nacht(true); await leisten('wechsel', true); await nacht(false); await leisten('zurueck', false); console.log('✓ Handy wird bei offener App dunkel und wieder hell: Seite und Leisten ziehen mit');
+await nacht(true); stop(); start(); await wait(8000); await leisten('dunkel', true); console.log('✓ App startet dunkel, wenn das Handy dunkel ist');
+assert.deepEqual(fehler(), [], 'Fehler im Protokoll'); console.log('Alles in Ordnung'); process.exit(0);
