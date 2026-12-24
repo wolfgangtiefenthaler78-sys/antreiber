@@ -5,7 +5,7 @@
 //  dist/app.html + dist/version.json = Update-Dateien für das Release „neueste Version“
 //  web/            = Web-Fassung für GitHub Pages (im Browser nutzbar, am iPhone „Zum Home-Bildschirm“),
 //                    mit Service Worker, damit sie auch ohne Internet läuft
-// AB_STORE=1 npm run build = Fassung für den Play Store: keine eigene Suche nach Neuerungen (dort aktualisiert der Store).
+// AB_STORE=1 npm run build = Fassung für Play Store und iPhone: keine eigene Suche nach Neuerungen (dort aktualisiert der Store oder TestFlight).
 import { readFileSync, writeFileSync, mkdirSync, cpSync, rmSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 

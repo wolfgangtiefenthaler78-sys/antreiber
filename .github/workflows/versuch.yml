@@ -20,9 +20,11 @@ jobs:
         run: |
           chmod +x gradlew
           for i in 1 2 3; do ./gradlew --version --no-daemon && break; sleep $((i*20)); done
-          ./gradlew assembleDebug --no-daemon && cp app/build/outputs/apk/debug/app-debug.apk ../antreiber.apk
+          M=app/src/main/java/at/mayoka/antreiber/MainActivity.java; cp $M /tmp/neu.java; sed -i '/^        keineCookies();$/d' $M; ! diff /tmp/neu.java $M
+          ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../alt.apk
+          cp /tmp/neu.java $M; ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk ../antreiber.apk; ./gradlew --stop
       - uses: actions/upload-artifact@v7
-        with: { name: versuch-apk, path: antreiber.apk, retention-days: 1 }
+        with: { name: versuch-apk, path: '*.apk', retention-days: 1 }
   starten:
     needs: bauen
     name: Starten ${{ matrix.nr }} (${{ matrix.api }})
@@ -31,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ nr: 1, api: 35, art: neu 9 }, { nr: 2, api: 35, art: neu 9 }, { nr: 3, api: 35, art: neu 9 }, { nr: 4, api: 35, art: neu 9 }, { nr: 5, api: 35, art: neu 9 }, { nr: 6, api: 35, art: neu 9 }, { nr: 7, api: 35, art: schnell 14 }, { nr: 8, api: 33, art: schnell 20 }]
+        include: [{ nr: 1, api: 35, art: kekse }, { nr: 2, api: 29, art: kekse }, { nr: 3, api: 35, art: start }, { nr: 4, api: 35, art: start }, { nr: 5, api: 35, art: start }, { nr: 6, api: 35, art: start }, { nr: 7, api: 35, art: start }, { nr: 8, api: 35, art: start }, { nr: 9, api: 35, art: start }, { nr: 10, api: 35, art: start }, { nr: 11, api: 35, art: start }, { nr: 12, api: 35, art: start }, { nr: 13, api: 35, art: start }, { nr: 14, api: 35, art: start }]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -48,4 +50,4 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: node versuch/start.mjs ${{ matrix.art }}
+          script: node versuch/${{ matrix.art }}.mjs

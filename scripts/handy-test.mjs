@@ -1,6 +1,6 @@
 // Startet die gebaute Android-App (antreiber.apk) auf einem nachgestellten Handy und probiert, was nur dort geht:
 // Start in der echten Hülle, Leisten oben und unten (lesbar, nichts verdeckt), Zurück-Taste, Fortsetzen nach dem Schließen,
-// Teilen, Links nach außen, Wechsel hell/dunkel, Download für Neuerungen.
+// Teilen, Links nach außen, Wechsel hell/dunkel, Download für Neuerungen, keine Cookies.
 // Aufruf (nur bei GitHub, siehe .github/workflows/pruefen.yml): node scripts/handy-test.mjs <Android-Stufe>
 // Bilder landen in bilder/. Auf älteren Handys (Stufe unter 33) wird nur mit dem „Finger“ getippt: Test, Zurück-Taste, Karte.
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ const start = () => sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
 const stop = () => sh('am', 'force-stop', APP);
 const protokoll = (...f) => adb('logcat', '-d', '-s', ...f).toString().split('\n');
 // Nur Fehler unserer App. „triggerEvent“ meldet die Hülle beim Start manchmal, bevor die Seite da ist: ohne Folgen.
-const fehler = () => protokoll('Capacitor/Console:E', 'AndroidRuntime:E').filter(l => l.includes(`Process: ${APP}`) || (/Capacitor\/Console.*(Uncaught|SyntaxError)/.test(l) && !l.includes("'triggerEvent'")));
+const fehler = () => protokoll('Capacitor/Console:E', 'AndroidRuntime:E', 'ActivityManager:E').filter(l => l.includes(`Process: ${APP}`) || l.includes(`ANR in ${APP}`) || (/Capacitor\/Console.*(Uncaught|SyntaxError)/.test(l) && !l.includes("'triggerEvent'")));
 const bild = name => { const b = adb('exec-out', 'screencap', '-p'); mkdirSync('bilder', { recursive: true }); writeFileSync(`bilder/android-${api}-${name}.png`, b); return farben(b); };
 
 // Was gerade am Bildschirm steht (so liest es auch eine Vorlese-Hilfe), und darauf tippen wie mit dem Finger
@@ -26,13 +26,21 @@ const knoten = () => {
   try { sh('uiautomator', 'dump', '/sdcard/ab.xml'); } catch { return []; }   // Handy noch beschäftigt
   return [...sh('cat', '/sdcard/ab.xml').matchAll(/<node [^>]*>/g)].map(([n]) => { const a = k => (n.match(new RegExp(` ${k}="([^"]*)"`)) || [])[1] || ''; return { art: a('class'), text: `${a('text')} ${a('content-desc')}`.trim(), b: (a('bounds').match(/\d+/g) || [0, 0, 0, 0]).map(Number) }; });
 };
-const finde = async muster => { let alle = []; for (let i = 0; i < 8; i++) { if (i) await wait(1000); alle = knoten(); const n = alle.find(n => muster.test(n.text) && n.b[2] > n.b[0] && n.b[3] > n.b[1]); if (n) return n; } throw new Error(`${muster} steht nicht am Bildschirm, sondern: ${alle.map(n => n.text).filter(Boolean).join(' | ').slice(0, 600)}`); };
+// Auf langsamen Test-Rechnern hängt manchmal der Startbildschirm von Android und meldet sich vor unserer App: solche fremden Meldungen wegtippen
+const frei = async () => {
+  for (let i = 0; i < 5; i++) {
+    const vorn = (sh('dumpsys', 'window').match(/mCurrentFocus=[^\n]*/) || [''])[0]; if (!/Application (Not Responding|Error)/.test(vorn)) return;
+    assert.ok(!vorn.includes(APP), 'Unsere App reagiert nicht: ' + vorn); console.log('· fremde Meldung weggetippt:', vorn);
+    const n = knoten().find(n => /^(Close app|Wait)/.test(n.text)); if (n) sh('input', 'tap', (n.b[0] + n.b[2]) >> 1, (n.b[1] + n.b[3]) >> 1); await wait(1500);
+  }
+};
+const finde = async muster => { let alle = []; for (let i = 0; i < 8; i++) { if (i) { await wait(1000); await frei(); } alle = knoten(); const n = alle.find(n => muster.test(n.text) && n.b[2] > n.b[0] && n.b[3] > n.b[1]); if (n) return n; } throw new Error(`${muster} steht nicht am Bildschirm, sondern: ${alle.map(n => n.text).filter(Boolean).join(' | ').slice(0, 600)}`); };
 const tippe = async muster => { const { b } = await finde(muster); sh('input', 'tap', (b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1); await wait(900); };
-const taste = async () => { sh('input', 'keyevent', '4'); await wait(1200); };   // Zurück-Taste
+const taste = async () => { await frei(); sh('input', 'keyevent', '4'); await wait(1200); };   // Zurück-Taste
 
 // Leisten des Handys: Uhrzeit lesbar, App beginnt darunter, Farbe passt zur App und geht ohne Kante in sie über
 const leisten = async (name, dunkel) => {
-  let web, alle = []; for (let i = 0; i < 10 && !web; i++) { if (i) await wait(2000); alle = knoten(); web = alle.find(n => n.art === 'android.webkit.WebView'); }
+  let web, alle = []; for (let i = 0; i < 10 && !web; i++) { if (i) await wait(2000); await frei(); alle = knoten(); web = alle.find(n => n.art === 'android.webkit.WebView'); }
   assert.ok(web, `${name}: Fenster der App nicht gefunden. Vorne ist: ${(sh('dumpsys', 'window').match(/mCurrentFocus=[^\n]*/) || ['?'])[0]} · ${alle.map(n => n.text).filter(Boolean).join(' | ').slice(0, 400)}`);
   const b = bild(name), [, oben, , unten] = web.b, links = Math.round(b.w * .02), rechts = Math.round(b.w * .98);
   const leiste = b.haeufigste(0, 0, Math.round(b.w / 3), oben), kontrast = b.kontrast(leiste, 0, 0, Math.round(b.w / 3), oben);
@@ -46,6 +54,7 @@ const leisten = async (name, dunkel) => {
 };
 
 sh('settings', 'put', 'global', 'hide_error_dialogs', '1');   // „System reagiert nicht“ auf langsamen Test-Rechnern soll sich nicht vor die App legen
+for (const g of ['1.05', '1.0']) { sh('settings', 'put', 'system', 'font_scale', g); await wait(1000); }   // gilt erst, wenn sich danach eine Einstellung wie die Schriftgröße ändert
 adb('install', '-r', 'antreiber.apk');
 console.log('Android', sh('getprop', 'ro.build.version.release').trim(), '· WebView', (sh('dumpsys', 'webviewupdate').match(/Current WebView package[^\n]*/) || ['?'])[0]);
 adb('logcat', '-c');
@@ -81,7 +90,10 @@ const seite = async () => {   // Fenster der laufenden App; nach einem Neustart 
 let page = await seite();
 const text = async sel => (await page.locator(sel).innerText()).replace(/\u00a0/g, ' ');
 
-const ver = await text('#ver'); console.log('·', ver); assert.match(ver, /^Android-App \d/);
+// Die Versionsnummer kommt aus der Hülle: Steht sie da, reden App und Hülle miteinander
+await page.waitForFunction(() => /^Android-App \d/.test(document.getElementById('ver').textContent), null, { timeout: 15000 }).catch(() => {});
+const ver = await text('#ver'); console.log('·', ver);
+if (!/^Android-App \d/.test(ver)) { console.log(adb('logcat', '-d', '-v', 'time').toString().split('\n').filter(l => /Capacitor/.test(l) && !/CapacitorCookies|Handling local/.test(l)).slice(-80).join('\n')); assert.fail('Die Hülle antwortet nicht, Versionsnummer fehlt'); }
 for (const v of [4, 2, 5]) { if (v === 4) await page.locator('#go').click(); await page.locator(`#scale .opt[data-v="${v}"]`).click(); await wait(500); }
 bild('fragen'); assert.equal(await text('#count'), '4 / 50');
 await taste(); assert.equal(await text('#count'), '3 / 50'); console.log('✓ Zurück-Taste geht zur vorigen Aussage');
@@ -94,6 +106,8 @@ const ist = await page.evaluate(async u => print12((await (await fetch(u, { cach
 assert.equal(ist, soll); console.log('✓ Download kommt unverändert an, Prüfsumme stimmt');
 await page.locator('#checkNow').click(); await page.waitForFunction(() => !/^Suche/.test(document.getElementById('checkMsg').textContent), null, { timeout: 60000 });
 console.log('· „Nach Neuerungen suchen“ sagt:', await text('#checkMsg'));
+const kekse = sh(`run-as ${APP} sh -c 'find app_webview -name "Cookies*" -exec grep -l github {} +; true'`).trim();   // so steht es im Datenschutz
+assert.equal(kekse, '', 'GitHub-Cookies gespeichert'); console.log('✓ behält keine Cookies von GitHub');
 await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ab-')).forEach(k => localStorage.removeItem(k)));   // hier weiter mit der eingebauten Fassung
 
 // Ergebnis und Werkzeuge einmal ansehen

@@ -5,11 +5,13 @@ import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Window;
+import android.webkit.CookieManager;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.WebViewFeature;
 import com.getcapacitor.BridgeActivity;
+import java.net.CookieHandler;
 
 /** Leisten oben (Uhrzeit, Akku) und unten haben immer die Farbe der Seite, die Symbole darauf bleiben gut lesbar. */
 public class MainActivity extends BridgeActivity {
@@ -17,6 +19,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        keineCookies();
         leistenAnpassen();
     }
 
@@ -25,6 +28,19 @@ public class MainActivity extends BridgeActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         leistenAnpassen();
+    }
+
+    /**
+     * Bei der Suche nach Neuerungen schickt GitHub Cookies mit, und Capacitor würde sie behalten. Die App braucht keine:
+     * keine annehmen und löschen, was ältere Fassungen gespeichert haben. (Steht so in src/rechtliches.html.)
+     */
+    private static void keineCookies() {
+        CookieHandler.setDefault(null);
+        try {
+            CookieManager.getInstance().removeAllCookies(null);
+        } catch (RuntimeException e) {
+            // Baustein „Android System WebView“ fehlt: Dann gibt es auch keine Cookies
+        }
     }
 
     private void leistenAnpassen() {

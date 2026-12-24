@@ -36,7 +36,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: AB_STORE=1 npm run build   # neue Fassungen kommen über Apple: keine eigene Suche bei GitHub (steht so im Datenschutz)
       - run: npx cap sync ios
       - name: Build-Nummer setzen
         working-directory: ios/App
