@@ -27,13 +27,13 @@ Stand Dezember 2026: Test mit ausgewählten Personen, noch nicht in den Stores.
 | Feste Dateien (Schriften, Logo, Capacitor-Kern) | `static/` |
 | Bau: Lader `www/index.html` + Update-Dateien `dist/` + Web-Fassung `web/` (mit Service Worker) | `scripts/build.mjs` (`npm run build`, `npm run android`; `AB_STORE=1` = Play-Store-Fassung ohne eigene Neuerungs-Suche) |
 | Automatische Prüfung (Ansichten, Testlauf, alte Daten, Löschen, Neuerungen, offline) | `scripts/pruefen.mjs` (`npm run build && npm run pruefen`) |
-| Prüfung auf nachgestellten Handys (nur bei GitHub, Bilder unter „Artifacts“) | `scripts/handy-test.mjs` (Android), `scripts/bildpunkte.mjs` (misst Farben in Bildern, auch vom iPhone) |
+| Prüfung auf nachgestellten Handys (nur bei GitHub, Bilder unter „Artifacts“) | `scripts/handy-test.mjs` (Android; hell/dunkel nur per Bildschirmfoto prüfen, Playwright stellt die Seite fest auf hell), `scripts/bildpunkte.mjs` (misst Farben in Bildern, auch vom iPhone) |
 | Symbole, Startbild, Vorschau- und Store-Bilder aus `assets/icon.svg`, `assets/icon-round.svg` | `scripts/icons.mjs` (nur bei Symbol-Änderung; `ic_launcher_foreground.xml` von Hand gleich halten) |
 | Bildschirmfotos für die Stores | `scripts/bilder.mjs` |
 | iPhone-Projekt | `ios/` (`npx cap sync ios`; Bau in `.github/workflows/ios.yml`, von Hand starten) |
 | Store-Unterlagen (Texte, Bilder, Schritte, Android-Entwicklerprüfung) | `store/` |
 | Nativer Stand, Update-Links | `app-meta.json` (`shell` +1 bei Änderungen an Plugins, Berechtigungen, Symbol, `capacitor.config.json`, `android/`) |
-| Android-Projekt, Symbol, Startbild | `android/` |
+| Android-Projekt, Symbol, Startbild; Leisten oben und unten in Seitenfarbe (`MainActivity.java`) | `android/` |
 | Prüfen, bauen, veröffentlichen | `.github/workflows/`: `pruefen.yml` (jeder Push auf `claude/…`, vor jeder Veröffentlichung), `android.yml` (Push auf `main` → Release „neueste Version“ mit `.apk` + `.aab`; Datei nicht umbenennen, sonst beginnt die Versionsnummer von vorne), `pages.yml` (Push auf `main` → Web-Fassung) |
 
 ## Gespeicherte Daten (localStorage) – Formate nur erweitern, nie brechen
